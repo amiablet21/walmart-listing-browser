@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Competitors with ratings</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+@font-face { font-family: "Geist Mono"; src: url("../../fonts/GeistMono-Regular.otf") format("opentype"); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 26px 32px 30px; background: #5d6478; font: 13.5px/1.45 "Geist", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #101936; width: 1400px; }
+.lab { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 2px; }
+.why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 10px; }
+.pane { background: #F4F6FB; border-radius: 12px; padding: 22px 26px 26px; }
+h2 { margin: 0; font-size: 20px; } .head { display: flex; align-items: center; gap: 10px; }
+.sub { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #E3E8F2; }
+.mut { color: #6B7693; } .small { font-size: 12.5px; } .sp { flex: 1 1 auto; }
+.lk { color: #2450D8; font-weight: 600; font-size: 13px; }
+.mono { font-family: "Geist Mono", monospace; font-size: 12.5px; }
+.card { margin-top: 16px; background: #fff; border: 1px solid #E3E8F2; border-radius: 14px; overflow: hidden; }
+.ch { display: flex; align-items: center; gap: 18px; padding: 12px 18px 0; border-bottom: 1px solid #EEF1F7; }
+.f { padding-bottom: 10px; font-weight: 600; color: #6B7693; } .f.on { color: #101936; box-shadow: inset 0 -2px 0 #2450D8; } .f i { font-style: normal; font-weight: 400; margin-left: 5px; }
+.ch .sort { margin-left: auto; margin-bottom: 8px; border: 1px solid #D5DCEA; border-radius: 8px; padding: 6px 11px; font-weight: 600; font-size: 12.5px; }
+.ch .find { margin-bottom: 8px; border: 1px solid #D5DCEA; border-radius: 8px; padding: 6px 11px; width: 220px; color: #9AA3BA; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: #6B7693; padding: 8px 18px; background: #FAFBFD; border-bottom: 1px solid #EEF1F7; white-space: nowrap; }
+th.on { color: #2450D8; }
+td { padding: 10px 18px; border-bottom: 1px solid #F3F5FA; vertical-align: middle; white-space: nowrap; }
+.r { text-align: right; } .t { max-width: 440px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.st { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; }
+.st.new { color: #2450D8; background: #E9EFFF; } .st.have { color: #17794F; background: #E4F6EC; }
+.stars { color: #E0A100; letter-spacing: 1px; } .stars i { color: #D9DEEA; font-style: normal; }
+.rt b { margin-right: 6px; }
+.bar { display: inline-block; width: 70px; height: 6px; border-radius: 6px; background: #E9EDF5; vertical-align: 1px; margin-right: 8px; overflow: hidden; } .bar i { display: block; height: 100%; background: #2450D8; }
+</style>
+</head>
+<body>
+<p class="lab">Competitors · with ratings and reviews</p>
+<p class="why">Three new columns for each listing: its star rating, how many ratings, and how many written reviews. Click a column heading to sort, so the most-rated listings you don't carry come to the top.</p>
+<div class="pane">
+  <div class="head"><h2>Universal Goods LLC</h2><span class="st new">67 you don't carry</span><span class="st have">21 you also sell</span></div>
+  <div class="sub"><span class="mut small">88 items · read today 5:59 AM</span><span class="sp"></span><span class="lk">Open their store</span><span class="mut">|</span><span class="lk">Read again</span><span class="mut">|</span><span class="lk">Export this list</span></div>
+  <div class="card">
+    <div class="ch"><span class="f on">You don't carry<i>67</i></span><span class="f">You also sell<i>21</i></span><span class="f">All<i>88</i></span><span class="sort">Sort: Most ratings ▾</span><span class="find">Search title or item ID</span></div>
+    <table>
+      <tr><th>Listing</th><th style="width:130px">Item ID</th><th class="r" style="width:110px">Their price</th><th style="width:150px">Rating</th><th class="on" style="width:170px">Ratings ▼</th><th style="width:100px">Reviews</th><th style="width:150px"></th><th style="width:60px"></th></tr>
+      <tr><td><div class="t">Samsung Galaxy Tab A11+ 11" 128GB Android Tablet, Wi-Fi, Gray (Global Version)</div></td><td class="mono">20495060840</td><td class="r"><b>$199.99</b></td><td class="rt"><b>4.2</b><span class="stars">★★★★<i>★</i></span></td><td><span class="bar"><i style="width:100%"></i></span><b>3,986</b></td><td><b>612</b></td><td><span class="st new">You don't carry</span></td><td><span class="lk">Open</span></td></tr>
+      <tr><td><div class="t">Samsung Galaxy S25 FE 5G 128GB Unlocked Smartphone, International Version, Navy</div></td><td class="mono">19877402113</td><td class="r"><b>$449.00</b></td><td class="rt"><b>4.6</b><span class="stars">★★★★★</span></td><td><span class="bar"><i style="width:44%"></i></span><b>1,742</b></td><td><b>284</b></td><td><span class="st new">You don't carry</span></td><td><span class="lk">Open</span></td></tr>
+      <tr><td><div class="t">Samsung Galaxy Tab S11 11" 128GB Wi-Fi Tablet with S Pen, Gray</div></td><td class="mono">20833017654</td><td class="r"><b>$699.99</b></td><td class="rt"><b>4.6</b><span class="stars">★★★★★</span></td><td><span class="bar"><i style="width:9%"></i></span><b>361</b></td><td><b>57</b></td><td><span class="st new">You don't carry</span></td><td><span class="lk">Open</span></td></tr>
+      <tr><td><div class="t">Samsung Galaxy A26 5G 128GB + 6GB RAM, Unlocked Dual SIM, International Model, Black</div></td><td class="mono">19980241770</td><td class="r"><b>$214.50</b></td><td class="rt"><b>4.4</b><span class="stars">★★★★<i>★</i></span></td><td><span class="bar"><i style="width:5%"></i></span><b>212</b></td><td><b>38</b></td><td><span class="st new">You don't carry</span></td><td><span class="lk">Open</span></td></tr>
+      <tr><td><div class="t">Xiaomi Redmi Pad 2 11" 128GB Wi-Fi Tablet, Global Version, Graphite Gray</div></td><td class="mono">21044873301</td><td class="r"><b>$179.99</b></td><td class="rt"><b>3.4</b><span class="stars">★★★<i>★★</i></span></td><td><span class="bar"><i style="width:1%"></i></span><b>19</b></td><td><b>4</b></td><td><span class="st new">You don't carry</span></td><td><span class="lk">Open</span></td></tr>
+      <tr><td><div class="t">Samsung Galaxy Watch 8 44mm Bluetooth Smartwatch, International Version, Graphite</div></td><td class="mono">20577310928</td><td class="r"><b>$248.75</b></td><td class="rt"><b>5.0</b><span class="stars">★★★★★</span></td><td><span class="bar"><i style="width:0.5%"></i></span><b>2</b></td><td><b>1</b></td><td><span class="st new">You don't carry</span></td><td><span class="lk">Open</span></td></tr>
+      <tr><td><div class="t">Motorola Moto G Power 5G (2026) 256GB Unlocked, International, Midnight Blue</div></td><td class="mono">21190044257</td><td class="r"><b>$199.99</b></td><td class="mut">No ratings yet</td><td class="mut">—</td><td class="mut">—</td><td><span class="st new">You don't carry</span></td><td><span class="lk">Open</span></td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>

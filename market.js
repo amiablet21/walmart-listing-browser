@@ -226,7 +226,7 @@ function amzLow(it) {
 function wmSellers(it) {
   const bb = it.buyBox;
   if (!bb?.price) return [];
-  const list = Array.isArray(bb.offers) ? bb.offers.map((o) => ({ seller: o.seller, price: o.price, shipping: o.shipping ?? null, shipNote: o.shipNote ?? null, wfs: !!o.wfs, sellerUrl: o.sellerUrl || null })) : [];
+  const list = Array.isArray(bb.offers) ? bb.offers.map((o) => ({ seller: o.seller, price: o.price, shipping: o.shipping ?? null, shipNote: o.shipNote ?? null, wfs: !!o.wfs, sellerUrl: o.sellerUrl || null, condition: o.condition || null })) : [];
   if (bb.seller && !list.some((o) => Math.abs(o.price - bb.price) < 0.005 && String(o.seller).toLowerCase() === String(bb.seller).toLowerCase())) {
     list.unshift({ seller: bb.seller, price: bb.price, shipping: null, shipNote: null });
   }
@@ -627,7 +627,7 @@ function renderPanel() {
   const fundBadge = wfx?.status === "enrolled" ? `<span class="m-fund">Walmart Funded</span>` : "";
   const sellBody = f.sellers.length
     ? `<table class="d-sellers"><thead><tr><th class="k">#</th><th>Seller</th><th class="r">Price</th></tr></thead><tbody>${f.sellers.map((s) =>
-      `<tr class="${s.mine ? "me" : ""}" data-price="${s.price}" data-seller="${esc(s.seller)}" title="Click to use this price as your min or max"><td class="k">${s.rank}</td><td title="${esc(s.shipNote || "")}">${esc(s.seller)}${s.isBB ? `<span class="d-tag">Buy box</span>` : ""}${s.mine ? `<span class="d-tag">You</span>` : ""}${s.wfs ? `<span class="d-tag wfs" title="Fulfilled by Walmart">WFS</span>` : ""}</td><td class="r">${fmt(s.price)}</td></tr>`).join("")}</tbody></table>`
+      `<tr class="${s.mine ? "me" : ""}" data-price="${s.price}" data-seller="${esc(s.seller)}" title="Click to use this price as your min or max"><td class="k">${s.rank}</td><td title="${esc(s.shipNote || "")}">${esc(s.seller)}${s.isBB ? `<span class="d-tag">Buy box</span>` : ""}${s.mine ? `<span class="d-tag">You</span>` : ""}${s.wfs ? `<span class="d-tag wfs" title="Fulfilled by Walmart">WFS</span>` : ""}${s.condition ? `<span class="d-tag cond" title="Sold in another condition">${esc(s.condition)}</span>` : ""}</td><td class="r">${fmt(s.price)}</td></tr>`).join("")}</tbody></table>`
     : sellersHtml;
   // the incentive, on one line: badge, your price crossed out, what the customer pays, days left
   const daysLeft = wfx?.end ? Math.ceil((new Date(wfx.end).getTime() - Date.now()) / 86400000) : null;
@@ -700,7 +700,7 @@ function renderPanel() {
     const report = { sku: it.sku, itemId: it.itemId, myStore, system: sys,
       scan: bb && { at: bb.at ? new Date(bb.at).toISOString() : null, price: bb.price ?? null, seller: bb.seller ?? null, others: bb.others ?? null, offersWhy: bb.offersWhy ?? null,
         oos: !!bb.oos, failed: !!bb.failed, robot: !!bb.robot, notFound: !!bb.notFound, source: bb.source ?? null, shot: bb.shot ? { kind: bb.shot.kind, how: bb.shot.how, at: bb.shot.at } : null },
-      sellers: f.sellers.map((s) => ({ rank: s.rank, seller: s.seller, price: s.price, shipping: s.shipping, wfs: !!s.wfs, buyBox: s.isBB, me: s.mine, note: s.shipNote })),
+      sellers: f.sellers.map((s) => ({ rank: s.rank, seller: s.seller, price: s.price, shipping: s.shipping, wfs: !!s.wfs, condition: s.condition || null, buyBox: s.isBB, me: s.mine, note: s.shipNote })),
       status: f.mine ? "winning" : f.lost ? "losing" : "unknown", incentive: f.wf || null,
       repricer: rpOn() && it.sku ? { state: rState(String(it.sku).trim()), edit: rEdits[rKey(it.sku)] || null, sent: rSent[rKey(it.sku)] || null, importedAt: rpr.fileAt || null } : null };
     const text = "Walmart Listing Browser diagnostics\n" + JSON.stringify(report, null, 1);
