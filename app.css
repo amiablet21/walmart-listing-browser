@@ -1584,3 +1584,13 @@ body.term #market .c-var { color: #fff; background: #7482A6; text-transform: upp
 /* a seller's condition (open box, restored …) in the seller table */
 #market .d-tag.cond { color: #47527A; background: #EEF1F7; border-radius: 5px; padding: 1px 6px; }
 body.term #market .d-tag.cond { color: #fff; background: #46557E; }
+
+/* Competitors: rating and reviews columns; click a heading to sort */
+#market .c-items .c-rate { width: 150px; white-space: nowrap; } #market .c-items .c-rate b { margin-right: 6px; }
+#market .c-items .c-rev { width: 150px; white-space: nowrap; }
+#market .c-items th.c-sort { cursor: pointer; user-select: none; } #market .c-items th.c-sort:hover, #market .c-items th.c-sort.on { color: #2450D8; }
+#market .c-stars { color: #E0A100; letter-spacing: 1px; } #market .c-stars i { color: #D9DEEA; font-style: normal; }
+#market .c-bar { display: inline-block; width: 60px; height: 6px; border-radius: 6px; background: #E9EDF5; vertical-align: 1px; margin-right: 8px; overflow: hidden; }
+#market .c-bar i { display: block; height: 100%; background: #2450D8; }
+body.term #market .c-bar { border-radius: 0; background: #DCE5FB; } body.term #market .c-bar i { background: #1F45C4; }
+body.term #market .c-items th.c-sort:hover, body.term #market .c-items th.c-sort.on { color: #1F45C4; }

@@ -1322,7 +1322,7 @@ async function compRead({ name, url } = {}) {
   let list = [...byId.values()];
   const mine = list.filter((x) => x.seller && compNorm(x.seller) === compNorm(name));
   if (mine.length >= 3) list = list.filter((x) => !x.seller || compNorm(x.seller) === compNorm(name));
-  const items = list.map((x) => ({ itemId: x.itemId, title: x.title, price: x.price ?? null, ...(x.variantOf ? { variantOf: x.variantOf } : {}) }));
+  const items = list.map((x) => ({ itemId: x.itemId, title: x.title, price: x.price ?? null, ...(x.variantOf ? { variantOf: x.variantOf } : {}), ...(x.rating != null ? { rating: x.rating } : {}), ...(x.reviews != null ? { reviews: x.reviews } : {}) }));
   try { fs.writeFileSync(path.join(app.getPath("userData"), "competitor-debug.json"), JSON.stringify({ app: app.getVersion(), at: new Date().toISOString(), platform: process.platform, name, url: start.href, robot, stopped, read: items.length, pages, first }, null, 1)); } catch { /* best effort */ }
   const d = compLoad();
   const key = name.toLowerCase();

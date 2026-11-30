@@ -13,6 +13,9 @@ let comp = { sellers: {} };
 let cSel = localStorage.getItem("compSel") || "";   // the seller shown, by key (lower-case name)
 let cFilter = "new";                                 // new (you don't carry) | have | all
 let cSellerSearch = "", cFind = "";
+let cSort = localStorage.getItem("compSort") || "reviews";   // "" (store order) | price | rating | reviews
+let cSortUp = false;
+const cStars = (r) => { const n = Math.round(r); return "★".repeat(n) + `<i>${"★".repeat(5 - n)}</i>`; };
 let compBusy = null;                                 // a store being read: { key, name, text, items }
 let cNote = "";                                      // why the last read came back empty, in words
 const cKey = (name) => String(name ?? "").trim().toLowerCase();
@@ -72,7 +75,11 @@ function compRows(s) {
   const mine = myItemPrices();
   const all = (s.read?.items || []).map((x) => ({ ...x, mine: mine.get(String(x.itemId)) || null }));
   const f = cFind.toLowerCase();
-  return { all, shown: all.filter((x) => (cFilter === "all" || (cFilter === "new") === !x.mine) && (!f || x.title.toLowerCase().includes(f) || String(x.itemId).includes(f))) };
+  const shown = all.filter((x) => (cFilter === "all" || (cFilter === "new") === !x.mine) && (!f || x.title.toLowerCase().includes(f) || String(x.itemId).includes(f)));
+  // listings with no number always sink to the bottom
+  if (cSort) { const v = (x) => { const n = x[cSort]; return n == null || !(n > 0 || cSort === "reviews") ? null : n; };
+    shown.sort((a, b) => { const x = v(a), y = v(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : cSortUp ? x - y : y - x; }); }
+  return { all, shown };
 }
 function renderCompPanel(s) {
   const p = $("cPanel");
@@ -101,12 +108,16 @@ function renderCompPanel(s) {
   } else {
     const f = (k, label, n) => `<button type="button" class="act-f${cFilter === k ? " on" : ""}" data-cf="${k}">${label}<i>${n}</i></button>`;
     const MAX = 400;
+    const top = Math.max(1, ...all.map((x) => x.reviews || 0));
+    const th = (k, label, cls) => `<th class="${cls} c-sort${cSort === k ? " on" : ""}" data-cs="${k}" title="Click to sort">${label}${cSort === k ? (cSortUp ? " ▲" : " ▼") : ""}</th>`;
     body = `<div class="m-card c-card">
       <div class="c-tabs">${f("new", "You don't carry", nNew)}${f("have", "You also sell", nHave)}${f("all", "All", all.length)}<input id="cFind" type="search" placeholder="Search title or item ID" value="${esc(cFind)}" aria-label="Search this seller's listings" /></div>
-      <table class="d-sellers c-items"><thead><tr><th>Listing</th><th class="c-id">Item ID</th><th class="r">Their price</th><th class="c-tag"></th><th class="c-open"></th></tr></thead><tbody>
+      <table class="d-sellers c-items"><thead><tr><th>Listing</th><th class="c-id">Item ID</th>${th("price", "Their price", "r")}${th("rating", "Rating", "c-rate")}${th("reviews", "Reviews", "c-rev")}<th class="c-tag"></th><th class="c-open"></th></tr></thead><tbody>
       ${shown.slice(0, MAX).map((x) => `<tr><td class="c-title${x.variantOf ? " var" : ""}" title="${esc(x.title)}">${x.variantOf ? `<span class="c-var">variant</span>` : ""}${esc(x.title)}</td><td class="c-id">${esc(x.itemId)}</td><td class="r"><b>${x.price > 0 ? fmt(x.price) : "—"}</b></td>
+        <td class="c-rate">${x.rating > 0 ? `<b>${x.rating.toFixed(1)}</b><span class="c-stars">${cStars(x.rating)}</span>` : `<span class="m-muted">${x.reviews === 0 ? "No ratings yet" : "—"}</span>`}</td>
+        <td class="c-rev">${x.reviews > 0 ? `<span class="c-bar"><i style="width:${Math.max(1, Math.round((x.reviews / top) * 100))}%"></i></span><b>${x.reviews.toLocaleString("en-US")}</b>` : `<span class="m-muted">—</span>`}</td>
         <td class="c-tag">${x.mine ? `<span class="m-st w" title="${esc(x.mine.sku || "")}">You sell${x.mine.price > 0 ? ` · ${fmt(x.mine.price)}` : ""}</span>` : `<span class="m-fund">You don't carry</span>`}</td>
-        <td class="c-open"><button type="button" class="d-lk" data-open="${esc(x.itemId)}">Open</button></td></tr>`).join("") || `<tr><td colspan="5" class="c-none">Nothing here.</td></tr>`}
+        <td class="c-open"><button type="button" class="d-lk" data-open="${esc(x.itemId)}">Open</button></td></tr>`).join("") || `<tr><td colspan="7" class="c-none">Nothing here.</td></tr>`}
       </tbody></table>${shown.length > MAX ? `<div class="c-more">Showing the first ${MAX} of ${shown.length}. Search to narrow it down, or export the whole list.</div>` : ""}</div>`;
   }
   // keep the search box's focus and caret while typing
@@ -151,6 +162,9 @@ $("cPanel").addEventListener("click", async (e) => {
   const id = e.target.id;
   const cf = e.target.closest("[data-cf]");
   if (cf) { cFilter = cf.dataset.cf; renderCompetitors(); return; }
+  const cs = e.target.closest("[data-cs]");
+  if (cs) { if (cSort === cs.dataset.cs) { if (cSortUp) { cSort = ""; cSortUp = false; } else cSortUp = true; } else { cSort = cs.dataset.cs; cSortUp = false; }
+    localStorage.setItem("compSort", cSort); renderCompetitors(); return; }
   const open = e.target.closest("[data-open]");
   if (open) { window.api.openExternal(open.dataset.open); return; }
   if (id === "cRead" || id === "cReadBig") compStart(s, s.url);
@@ -158,8 +172,8 @@ $("cPanel").addEventListener("click", async (e) => {
   else if (id === "cOpen") window.api.compOpen(s.url);
   else if (id === "cExport") {
     const { shown } = compRows(s);
-    const res = await window.api.exportSheet({ head: ["Seller", "Listing", "Item ID", "Their Price", "You Sell It", "Your SKU", "Your Price"], name: `competitor-${s.name.replace(/[^\w-]+/g, "-")}-${cFilter}`,
-      rows: shown.map((x) => [s.name, x.title, x.itemId, x.price ?? "", x.mine ? "Yes" : "No", x.mine?.sku || "", x.mine?.price > 0 ? x.mine.price : ""]), widths: [22, 70, 14, 12, 10, 26, 12] });
+    const res = await window.api.exportSheet({ head: ["Seller", "Listing", "Item ID", "Their Price", "Rating", "Reviews", "You Sell It", "Your SKU", "Your Price"], name: `competitor-${s.name.replace(/[^\w-]+/g, "-")}-${cFilter}`,
+      rows: shown.map((x) => [s.name, x.title, x.itemId, x.price ?? "", x.rating ?? "", x.reviews ?? "", x.mine ? "Yes" : "No", x.mine?.sku || "", x.mine?.price > 0 ? x.mine.price : ""]), widths: [22, 70, 14, 12, 8, 9, 10, 26, 12] });
     finishExport(res, shown.length);
   } else if (id === "cDiag") {
     const text = "Walmart Listing Browser store diagnostics\n" + ((await window.api.compDiag().catch(() => "")) || "(nothing saved)");
