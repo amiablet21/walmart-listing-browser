@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Selected row options</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 30px 10px; background: #5d6478; font: 13px/1.45 "Geist", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #0E1B3D; width: 1180px; }
+.lab { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 2px; }
+.why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 8px; }
+.box { background: #fff; border: 1px solid #1F45C4; margin-bottom: 24px; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: #1F45C4; padding: 6px 10px; background: #EEF3FF; border-bottom: 1px solid #C9D6FF; text-transform: uppercase; letter-spacing: .02em; }
+td { padding: 6px 10px; border-bottom: 1px solid #F0F3FA; white-space: nowrap; }
+.r { text-align: right; } .n { width: 38px; text-align: center; color: #7482A6; background: #FAFBFE; border-right: 1px solid #E3E9F7; font-size: 11px; }
+.sku { font-weight: 600; } .neg { color: #C2321F; }
+tr.g td { background: #F5F8FF; font-weight: 600; }
+/* 1 */ .v1 tr.s td { background: #E4ECFF; } .v1 tr.s td.n { background: #1F45C4; color: #fff; border-right-color: #1F45C4; } .v1 tr.s td.a { background: #fff; outline: 2px solid #1F45C4; outline-offset: -2px; }
+/* 2 */ .v2 tr.s td.n { background: #fff; color: #1F45C4; font-weight: 700; box-shadow: inset 4px 0 0 #1F45C4; } .v2 tr.s td { background: #fff; } .v2 tr.s td.sku { color: #1F45C4; } .v2 tr.s td.a { outline: 2px solid #1F45C4; outline-offset: -2px; }
+/* 3 */ .v3 tr.s td { border-top: 2px solid #1F45C4; border-bottom: 2px solid #1F45C4; padding-top: 4px; padding-bottom: 5px; background: #fff; } .v3 tr.s td.n { background: #1F45C4; color: #fff; border-right-color: #1F45C4; } .v3 tr.s td.a { background: #EEF3FF; }
+/* 4 */ .v4 tr.s td { background: #1F45C4; color: #fff; border-bottom-color: #1F45C4; } .v4 tr.s td.n { color: #C9D6FF; border-right-color: #1F45C4; } .v4 tr.s td.neg { color: #fff; } .v4 tr.s td.a { background: #fff; color: #0E1B3D; box-shadow: inset 0 0 0 2px #1F45C4; }
+</style>
+</head>
+<body>
+<script>
+const rows = `<tr><th class="n"></th><th>SKU</th><th>Item ID</th><th class="r">Before price</th><th class="r">During incentive</th><th class="r">% change</th><th class="r">Reg comm %</th><th class="r">Incent comm</th></tr>
+<tr class="g"><td class="n"></td><td colspan="7">▾ Tab A11</td></tr>
+<tr class="s"><td class="n">2</td><td class="sku">X133-64GB-SILVER-1</td><td class="a">21107613528</td><td class="r">145.99</td><td class="r">139.99</td><td class="r neg">(4.1%)</td><td class="r">6%</td><td class="r">2%</td></tr>
+<tr><td class="n">3</td><td class="sku">X133-64GB-GRAY-1</td><td>19132403534</td><td class="r">140.99</td><td class="r">134.99</td><td class="r neg">(4.3%)</td><td class="r">6%</td><td class="r">2%</td></tr>
+<tr><td class="n">4</td><td class="sku">X13364GBSILVER-INTL</td><td>17981657425</td><td class="r">145.99</td><td class="r">139.49</td><td class="r neg">(4.5%)</td><td class="r">6%</td><td class="r">2%</td></tr>`;
+const v = [["v1", "1 · Light blue band", "The row gets a soft blue tint and its number turns blue. The cell you're on has a blue outline."],
+  ["v2", "2 · Blue edge only", "No fill at all: a blue bar on the left, the SKU in blue, and an outline on the cell you're on. The quietest."],
+  ["v3", "3 · Blue lines above and below", "The row is framed by two blue lines, like a ruler laid across the sheet. The cell you're on is tinted."],
+  ["v4", "4 · Solid blue, cleaner", "What you have now, tidied: the cell you're on is a clean white box with no gaps around it."]];
+document.body.innerHTML = v.map(([c, t, w]) => `<p class="lab">${t}</p><p class="why">${w}</p><div class="box ${c}"><table>${rows}</table></div>`).join("");
+</script>
+</body>
+</html>

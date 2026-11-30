@@ -9,7 +9,7 @@
 //   manual: the price was typed by hand and is never overwritten by a scan.
 
 // ---- tab switching -----------------------------------------------------------
-let appTab = { market: "market", repricer: "market" }[localStorage.getItem("appTab")] || "sheet"; // the Repricer tab is gone: its settings live in the Market tab
+let appTab = { market: "market", repricer: "market", comp: "comp" }[localStorage.getItem("appTab")] || "sheet"; // the Repricer tab is gone: its settings live in the Market tab
 const inMarket = () => appTab === "market";
 
 // The sheet's own docking must stay quiet while the Market tab is up: the
@@ -25,23 +25,44 @@ render = function () {
   if (inMarket()) renderMarket();
 };
 
+let tabSwap = 0;
 function setTab(t) {
-  appTab = ["market", "repricer"].includes(t) ? t : "sheet";
+  const next = ["market", "repricer", "comp"].includes(t) ? t : "sheet";
+  if (next !== "sheet" && appTab === "sheet" && document.body.classList.contains("pane-shown-once")) {
+    // hide the native Walmart page first, draw the new tab a frame later
+    const my = ++tabSwap;
+    window.api.hideListing();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (my === tabSwap) setTabNow(next); }));
+    return;
+  }
+  tabSwap++;
+  setTabNow(next);
+}
+function setTabNow(t) {
+  appTab = ["market", "repricer", "comp"].includes(t) ? t : "sheet";
   localStorage.setItem("appTab", appTab);
-  document.body.classList.toggle("market-mode", inMarket());
+  // the Competitors tab lives inside the Market section: same header, its own body
+  document.body.classList.toggle("market-mode", inMarket() || appTab === "comp");
+  document.body.classList.toggle("comp-mode", appTab === "comp");
   document.body.classList.toggle("repricer-mode", appTab === "repricer");
   document.querySelectorAll(".app-tabs .app-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === appTab));
   if (inMarket()) {
     window.api.hideListing();
     renderMarket();
+  } else if (appTab === "comp") {
+    window.api.hideListing();
+    hideAmazonPage();
+    if (typeof renderCompetitors === "function") renderCompetitors(); // (its script loads after this one)
   } else if (appTab === "repricer") {
     window.api.hideListing();
     hideAmazonPage();
     if (typeof renderRepricerTab === "function") renderRepricerTab(); // (its script loads after this one)
   } else {
     hideAmazonPage();
-    dockListing();
+    document.body.classList.add("pane-shown-once");
     render();
+    // the sheet is drawn first; the Walmart page comes back over its own pane a frame later
+    requestAnimationFrame(() => { if (appTab === "sheet") dockListing(); });
   }
 }
 document.querySelectorAll(".app-tabs .app-tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -205,7 +226,7 @@ function amzLow(it) {
 function wmSellers(it) {
   const bb = it.buyBox;
   if (!bb?.price) return [];
-  const list = Array.isArray(bb.offers) ? bb.offers.map((o) => ({ seller: o.seller, price: o.price, shipping: o.shipping ?? null, shipNote: o.shipNote ?? null, wfs: !!o.wfs })) : [];
+  const list = Array.isArray(bb.offers) ? bb.offers.map((o) => ({ seller: o.seller, price: o.price, shipping: o.shipping ?? null, shipNote: o.shipNote ?? null, wfs: !!o.wfs, sellerUrl: o.sellerUrl || null })) : [];
   if (bb.seller && !list.some((o) => Math.abs(o.price - bb.price) < 0.005 && String(o.seller).toLowerCase() === String(bb.seller).toLowerCase())) {
     list.unshift({ seller: bb.seller, price: bb.price, shipping: null, shipNote: null });
   }
@@ -243,7 +264,15 @@ function markNotInCatalog(sku, at) {
 }
 const apiOf = (it) => (apiReady() ? it?.buyBox?.api || null : null);
 
+// Within one render of the Market tab a row's facts are worked out once.
+let factsMemo = null;
 function rowFacts(i) {
+  if (!factsMemo) return rowFactsNow(i);
+  let f = factsMemo.get(i);
+  if (!f) { f = rowFactsNow(i); factsMemo.set(i, f); }
+  return f;
+}
+function rowFactsNow(i) {
   const it = items[i];
   // our price: the sheet's During Incentive, or the repricer list's price for a row that has none
   const rpRow = rpOf(it);
@@ -329,6 +358,10 @@ function rowMatches(i) {
 // ---- rendering: the table ---------------------------------------------------------
 function renderMarket() {
   if (!inMarket()) return;
+  factsMemo = new Map();
+  try { renderMarketNow(); } finally { factsMemo = null; }
+}
+function renderMarketNow() {
   const tb = $("mTbody");
   tb.innerHTML = "";
   const rows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
@@ -747,7 +780,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSellP
 let termView = localStorage.getItem("viewMode") === "terminal";
 function applyView() {
   document.body.classList.toggle("term", termView);
-  $("mViewBtn").textContent = $("sViewBtn").textContent = termView ? "Regular view" : "Terminal view";
+  $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = termView ? "Regular view" : "Terminal view";
 }
 function toggleView() {
   termView = !termView;
@@ -1087,6 +1120,7 @@ function noteNoPrice(id, r) {
 // opts.resume: carry on a stopped full scan. opts.auto: started by the
 // schedule, so nothing pops up when it ends.
 async function runMarketScan(onlyRows = null, opts = {}) {
+  if (typeof compBusy !== "undefined" && compBusy) { if (!opts.auto) alert("A competitor's store is being read. Wait for it to finish, or stop it on the Competitors tab."); return; }
   if (mScan.running) return;
   const full = !onlyRows;
   const resume = full && opts.resume && mResume ? mResume : null;

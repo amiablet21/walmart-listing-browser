@@ -1,0 +1,80 @@
+// Scripts run inside a walmart.com page by the hidden worker, for the
+// Competitors tab. They are written as plain functions and sent as text, so
+// they must not use anything from outside their own body.
+
+// One page of a seller's store: every product on it (item ID, title, price),
+// the address of the next page, and — on a seller's profile page — the link to
+// the page that lists all of their items.
+async function readStorePage() {
+  const num = (s) => { const m = String(s ?? "").replace(/,/g, "").match(/\d+(?:\.\d{1,2})?/); return m ? Number(m[0]) : null; };
+  const out = { url: location.href, title: document.title, robot: /Robot or human/i.test(document.title), items: [], next: null, shopAll: null, heading: null };
+  if (out.robot) return out;
+  // rows load as they scroll into view: walk down the page once
+  for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 24000); y += 900) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 110)); }
+  window.scrollTo(0, 0);
+  const byId = new Map();
+  const add = (id, title, price, seller) => {
+    id = String(id ?? "").trim();
+    if (!/^\d{5,}$/.test(id)) return;
+    const p = byId.get(id) || { itemId: id, title: "", price: null, seller: null };
+    if (!p.title && title) p.title = String(title).replace(/\s+/g, " ").trim().slice(0, 240);
+    if (p.price == null && price > 0) p.price = price;
+    if (!p.seller && seller) p.seller = String(seller).trim().slice(0, 80);
+    byId.set(id, p);
+  };
+  // 1) Walmart's data payload: anything shaped like a product
+  try {
+    const nd = JSON.parse(document.getElementById("__NEXT_DATA__")?.textContent || "null");
+    const seen = new Set();
+    const walk = (o, d) => {
+      if (!o || typeof o !== "object" || d > 16 || seen.has(o)) return;
+      seen.add(o);
+      if (!Array.isArray(o)) {
+        const id = o.usItemId ?? o.itemId, name = o.name ?? o.productName ?? o.title;
+        if (id != null && typeof name === "string" && /^\d{5,}$/.test(String(id))) {
+          const price = num(o.priceInfo?.currentPrice?.price ?? o.priceInfo?.linePrice ?? o.currentPrice?.price ?? o.price?.price
+            ?? (typeof o.price === "object" ? null : o.price) ?? o.priceInfo?.currentPrice?.priceString);
+          add(id, name, price, o.sellerName ?? o.sellerDisplayName ?? null);
+        }
+      }
+      for (const k in o) walk(o[k], d + 1);
+    };
+    walk(nd, 0);
+  } catch { /* the page's links still count */ }
+  // 2) product links on the page, with the price printed in their card
+  for (const a of document.querySelectorAll('a[href*="/ip/"]')) {
+    const m = /\/ip\/(?:[^/?#]+\/)?(\d{5,})(?:[/?#]|$)/.exec(a.getAttribute("href") || "");
+    if (!m) continue;
+    let card = a;
+    for (let i = 0; i < 6 && card.parentElement; i++) { card = card.parentElement; if (/\$\s?\d/.test(card.innerText || "")) break; }
+    const text = card.innerText || "";
+    const pm = /current price\s*(?:Now\s*)?\$\s?([\d,]+(?:\.\d{2})?)/i.exec(text) || /\$\s?([\d,]+\.\d{2})/.exec(text);
+    const title = a.getAttribute("aria-label") || a.querySelector("span")?.textContent || a.textContent || card.querySelector("img")?.alt || "";
+    add(m[1], title, pm ? num(pm[1]) : null, null);
+  }
+  out.items = [...byId.values()].filter((x) => x.title);
+  const abs = (h) => { try { return new URL(h, location.href).href; } catch { return null; } };
+  const nextEl = document.querySelector('a[aria-label*="next page" i], a[data-testid="NextPage"], a[rel="next"]');
+  out.next = nextEl && nextEl.getAttribute("href") ? abs(nextEl.getAttribute("href")) : null;
+  const all = [...document.querySelectorAll("a[href]")].find((a) => /^(shop all|see all|view all|all items|shop all items|see all items|view all items|shop all seller items)\b/i.test((a.textContent || "").trim())
+    && /seller|search|shop|browse|cp\//i.test(a.getAttribute("href") || ""));
+  out.shopAll = all ? abs(all.getAttribute("href")) : null;
+  out.heading = (document.querySelector("h1")?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80) || null;
+  // for working out a store page the reader got wrong: a little of what the page held
+  out.sample = (document.body?.innerText || "").slice(0, 1500);
+  out.links = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).filter((h) => /seller|page=|shop|cp\//i.test(h || "")).slice(0, 40);
+  return out;
+}
+
+// Every link to a seller's store on the page, by the seller's name (lower case).
+function sellerLinks() {
+  const out = {};
+  for (const a of document.querySelectorAll('a[href*="/seller/"]')) {
+    const n = (a.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!n || n.length > 70 || out[n]) continue;
+    try { out[n] = new URL(a.getAttribute("href"), location.href).href; } catch { /* not a usable link */ }
+  }
+  return out;
+}
+
+module.exports = { STORE_SCRIPT: `(${readStorePage})()`, SELLER_LINKS_SCRIPT: `(${sellerLinks})()` };
