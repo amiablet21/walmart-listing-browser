@@ -412,6 +412,7 @@ function renderMarket() {
     b.classList.toggle("active", mFilter === b.dataset.f);
     b.querySelector(".n").textContent = ` ${filterCount[b.dataset.f]}`;
   });
+  $("mListCount").textContent = `${rows.length} of ${allFacts.length}`;
   $("mExportLabel").textContent = `Export ${mFilter === "all" && !mSearch ? "all" : FILTER_NAME[mFilter] || "shown"} · ${rows.length}`;
   const missedRows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowFacts(i).missed);
   $("mMissedBtn").classList.toggle("active", mFilter === "missed");
@@ -433,6 +434,7 @@ function renderMarket() {
   renderApiBtn();
   renderScanBar();
   renderPanel();
+  renderActivity();
 }
 
 function renderScanBar() {
@@ -602,19 +604,19 @@ function renderPanel() {
     : wfx ? `<span class="m-fund dim">Walmart Funded</span><span class="r">eligible, not active</span>`
     : `<span class="m-fund dim">Walmart Funded</span><span class="r">${wfLoaded() ? "none" : keysReady() ? "not checked yet" : "needs API keys"}</span>`;
   p.innerHTML = `
-    <div id="mRpNote"></div>
     <div class="d-head">
-      <div class="d-title"><h2>${esc(it.sku || "(no SKU)")}${fundBadge}</h2><div class="m-muted">Item ID ${esc(it.itemId)}${it.buyBox?.at ? ` · read ${when(it.buyBox.at)}` : ""}</div></div>
-      <button type="button" class="d-ic" aria-label="See the screenshot" id="mShotEye" ${shot ? "" : "disabled"} title="${shot ? `See the screenshot of the ${shot.kind === "buybox" ? "buy box" : "seller list"} · ${when(shot.at)}` : "No screenshot yet"}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <button type="button" class="d-ic" id="mDiag" aria-label="Copy diagnostics for this listing" title="Copy diagnostics for this listing (to send when something looks wrong)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v5l-5 9a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 17l-5-9V3"/><path d="M7.5 15h9"/></svg></button>
-      <button type="button" id="mOpenWm" title="Open the Walmart listing">Open on Walmart</button>
-      <button type="button" class="d-ic" aria-label="Re-check this listing" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></button>
+      <div class="d-title"><h2>${esc(it.sku || "(no SKU)")}</h2>${fundBadge}<span class="m-st ${stat.k === "win" ? "w" : stat.k === "lose" ? "l" : "n"}">${stat.h}</span></div>
+      <div class="m-muted d-sub">item ${esc(it.itemId)}${it.buyBox?.at ? ` · read ${when(it.buyBox.at)}` : ""} ·
+        <button type="button" class="d-lk" id="mShotEye" ${shot ? "" : "disabled"} title="${shot ? `See the screenshot of the ${shot.kind === "buybox" ? "buy box" : "seller list"} · ${when(shot.at)}` : "No screenshot yet"}">screenshot</button>
+        <button type="button" class="d-lk" id="mOpenWm" title="Open the Walmart listing">open on walmart</button>
+        <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">re-check</button>
+        <button type="button" class="d-lk" id="mDiag" title="Copy diagnostics for this listing (to send when something looks wrong)">diagnostics</button></div>
     </div>
     ${groupLine}
     <div class="d-two">
       <div class="d-col">
         <div class="m-card d-sell">
-          <div class="d-card-head"><h4>Sellers on this listing</h4>${f.oos ? `<span class="m-st n">Out of stock</span>` : ""}<span class="m-muted">${f.sellers.length ? `${f.sellers.length} seller${f.sellers.length === 1 ? "" : "s"}` : ""}</span></div>
+          <div class="d-card-head"><h4>Sellers</h4>${f.oos ? `<span class="m-st n">Out of stock</span>` : ""}<span class="m-muted">${f.sellers.length ? `${f.sellers.length} seller${f.sellers.length === 1 ? "" : "s"}` : ""}</span></div>
           ${sellBody}${sellersNote}${raiseHtml}
         </div>
         <div class="m-card d-amz">
@@ -632,7 +634,7 @@ function renderPanel() {
       </div>
       <div class="d-col">
         <div class="m-card d-rp" id="mRpCard"></div>
-        <div class="m-card d-inc">${incHtml}</div>
+        <div class="m-card d-incbox"><div class="d-card-head"><h4>Incentive</h4></div><div class="d-inc">${incHtml}</div></div>
         ${mStoreEditing
           ? `<div class="m-store editing"><span class="m-muted">Your store on Walmart:</span><input id="mStoreInput" type="text" value="${esc(myStore)}" placeholder="Exactly as Walmart shows it" aria-label="Your store name on Walmart" /><span class="m-edit-actions"><button id="mStoreSave" class="primary">Save</button><button id="mStoreCancel">Cancel</button></span></div>`
           : `<div class="m-store"><span class="m-muted">Your store on Walmart:</span> <b>${esc(myStore)}</b> <a href="#" id="mStoreEdit">change</a></div>`}
@@ -668,7 +670,7 @@ function renderPanel() {
       status: f.mine ? "winning" : f.lost ? "losing" : "unknown", incentive: f.wf || null,
       repricer: rpOn() && it.sku ? { state: rState(String(it.sku).trim()), edit: rEdits[rKey(it.sku)] || null, sent: rSent[rKey(it.sku)] || null, importedAt: rpr.fileAt || null } : null };
     const text = "Walmart Listing Browser diagnostics\n" + JSON.stringify(report, null, 1);
-    try { await navigator.clipboard.writeText(text); b.classList.add("done"); b.title = "Copied. Paste it into your message."; setTimeout(() => b.classList.remove("done"), 1600); }
+    try { await navigator.clipboard.writeText(text); b.classList.add("done"); b.textContent = "copied"; setTimeout(() => { b.classList.remove("done"); b.textContent = "diagnostics"; }, 1600); }
     catch { alert(text.slice(0, 3000)); }
   });
   p.querySelector("#mOpenWm")?.addEventListener("click", () => window.api.openExternal(it.itemId));
@@ -713,6 +715,81 @@ function renderPanel() {
 
 function saveQuiet() { window.api.saveItems(items); }
 
+// ---- regular look / terminal look -----------------------------------------------------
+// One switch in the header (or T). The choice is kept between launches.
+let termView = localStorage.getItem("viewMode") === "terminal";
+function applyView() {
+  document.body.classList.toggle("term", termView);
+  $("mViewBtn").textContent = termView ? "Regular view" : "Terminal view";
+}
+function toggleView() {
+  termView = !termView;
+  localStorage.setItem("viewMode", termView ? "terminal" : "regular");
+  applyView();
+  if (amazonPageShown) window.api.showAmazon(null, amazonBounds());
+}
+$("mViewBtn").addEventListener("click", toggleView);
+applyView();
+
+// ---- activity log ---------------------------------------------------------------------
+// Every push, scan and import, newest first, kept across restarts (localStorage).
+//   { id?, at, type: "push" | "scan" | "import" | "info" | "problem", sku?, text, result }
+// An entry with an id is updated in place (a push goes WAITING → ACCEPTED / REJECTED).
+const ACT_MAX = 300;
+let act = (() => { try { const a = JSON.parse(localStorage.getItem("activity") || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } })();
+let actFilter = "all";
+let actOpen = localStorage.getItem("actOpen") !== "0";
+let actSeen = Number(localStorage.getItem("actSeen")) || 0;
+const actPlain = (html) => String(html ?? "").replace(/<button[\s\S]*?<\/button>/gi, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+const actKind = (r) => (/ACCEPTED|DONE/.test(r) ? "w" : /WAITING/.test(r) ? "a" : /REJECTED|PROBLEM|FAILED/.test(r) ? "l" : "n");
+function actAdd(e) {
+  const now = Date.now();
+  const i = e.id ? act.findIndex((x) => x.id === e.id) : -1;
+  if (i >= 0) act[i] = { ...act[i], ...e, changedAt: now };
+  else act.unshift({ at: now, ...e });
+  act = act.slice(0, ACT_MAX);
+  localStorage.setItem("activity", JSON.stringify(act));
+  renderActivity();
+}
+function actToggle() {
+  actOpen = !actOpen;
+  localStorage.setItem("actOpen", actOpen ? "1" : "0");
+  renderActivity();
+}
+function renderActivity() {
+  const el = $("mActivity");
+  if (!el) return;
+  const fresh = act.filter((x) => (x.changedAt || x.at) > actSeen).length;
+  const live = rpOn() && rFlow ? `<span class="m-spin"></span><span class="act-live">${esc(rFlow.text)}</span>` : "";
+  const line = (x) => `<div class="act-ln${x.sku && x.type === "push" ? " go" : ""}" data-sku="${esc(x.type === "push" ? x.sku || "" : "")}"><span class="t">${esc(when(x.at))}</span><span class="ty">${esc(String(x.type || "").toUpperCase())}</span><b>${esc(x.sku || "")}</b><span class="tx" title="${esc(x.text || "")}">${esc(x.text || "")}${x.note ? " · " + esc(x.note) : ""}</span><span class="rs"><span class="m-st ${actKind(x.result || "")}">${esc(x.result || "")}</span></span></div>`;
+  if (!actOpen) {
+    const top = act[0];
+    el.className = "m-act closed";
+    el.innerHTML = `<div class="m-ph act-h" id="actHead" title="Open the activity log (A)"><span>▸ Activity</span>${live || (top ? `<span class="m-st ${actKind(top.result || "")}">${esc(top.result || "")}</span><span class="act-last">${esc(when(top.at))} · ${esc(top.type)}${top.sku ? " · " + esc(top.sku) : ""} · ${esc(top.text || "")}</span>` : `<span class="act-last">nothing yet</span>`)}<span class="r">${fresh ? `${fresh} new · ` : ""}click to open</span></div>`;
+    return;
+  }
+  // open: everything shown counts as seen
+  if (fresh) { actSeen = Date.now(); localStorage.setItem("actSeen", String(actSeen)); }
+  const shown = act.filter((x) => actFilter === "all" || (actFilter === "push" && x.type === "push") || (actFilter === "scan" && x.type === "scan") || (actFilter === "problem" && actKind(x.result || "") === "l"));
+  const f = (k, label) => `<button type="button" class="act-f${actFilter === k ? " on" : ""}" data-af="${k}">${label}</button>`;
+  el.className = "m-act";
+  el.innerHTML = `<div class="m-ph act-h" id="actHead" title="Collapse the activity log (A)"><span>▾ Activity</span>${f("all", "all")}${f("push", "pushes")}${f("scan", "scans")}${f("problem", "problems")}${live}<span class="r">${act.length ? `<button type="button" class="d-lk" id="actClear">clear</button>` : ""}</span></div>
+    <div class="act-lines">${shown.length ? shown.map(line).join("") : `<div class="act-none">${act.length ? "Nothing of this kind yet." : "Nothing yet. Pushes, scans and imports will show up here."}</div>`}</div>`;
+}
+$("mActivity").addEventListener("click", (e) => {
+  const f = e.target.closest("[data-af]");
+  if (f) { actFilter = f.dataset.af; renderActivity(); return; }
+  if (e.target.id === "actClear") { if (confirm("Clear the activity log?")) { act = []; localStorage.setItem("activity", "[]"); renderActivity(); } return; }
+  const ln = e.target.closest(".act-ln.go");
+  if (ln) { // a push line jumps to its listing
+    const k = ln.dataset.sku.toLowerCase();
+    const i = items.findIndex((it) => String(it.sku ?? "").trim().toLowerCase() === k && idOf(it));
+    if (i >= 0) { mFilter = "all"; mSearch = ""; $("mSearch").value = ""; mSelected = i; mEditing = null; renderMarket(); }
+    return;
+  }
+  if (e.target.closest("#actHead")) actToggle();
+});
+
 // ---- the Repricer box in a listing's panel -----------------------------------------------
 // The strategy, minimum and maximum of the selected SKU, editable in place. It
 // works on the Repricer tab's own state (repricerTab.js: rEdits, rSent, rpr) and
@@ -722,7 +799,16 @@ const rpOn = () => typeof rState === "function"; // repricerTab.js loads after t
 const rpSku = () => String(items[mSelected]?.sku ?? "").trim();
 function rpTyping() { const a = document.activeElement; return !!a && $("mPanel").contains(a) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); }
 // The Repricer tab's state changed (an import, a send, an upload being followed).
-function rpSync() { if (!inMarket()) return; if (rpTyping()) renderRpFoot(); else renderPanel(); }
+function rpSync() {
+  if (!inMarket()) return;
+  // what the Repricer code has to say goes into the activity log (a push logs its own lines, per SKU)
+  if (rpOn() && rResult) {
+    if (!rResult.logged) actAdd({ type: rResult.kind === "bad" ? "problem" : "info", text: actPlain(rResult.html), result: rResult.kind === "bad" ? "PROBLEM" : rResult.kind === "ok" ? "DONE" : "INFO" });
+    rResult = null;
+  }
+  renderActivity();
+  if (rpTyping()) renderRpFoot(); else renderPanel();
+}
 function rpNoteHtml() {
   const unfinished = !rFlow && rpr.test && (rpr.test.result === "sent" || rpr.test.result === "unclear");
   const h = rFlow ? `<span class="m-spin"></span><span>${esc(rFlow.text)}</span>`
@@ -735,7 +821,7 @@ function rpNoteHtml() {
 function renderRpCard() {
   const box = $("mRpCard");
   if (!box) return;
-  if (!rpOn()) { box.innerHTML = `<h4>Repricer</h4><p class="m-muted">Loading…</p>`; return; }
+  if (!rpOn()) { box.innerHTML = `<div class="d-card-head"><h4>Repricer</h4></div><div class="d-rp-body"><p class="m-muted">Loading…</p></div>`; return; }
   const sku = rpSku(), s = sku ? rState(sku) : null;
   let body;
   if (!sku) body = `<p class="m-muted">No SKU on this row.</p>`;
@@ -745,12 +831,12 @@ function renderRpCard() {
   else {
     const v = rVal(sku);
     const names = [...new Set(Object.values(rpr.state).map((x) => x?.strategy).filter(Boolean))].sort();
-    body = `<label class="d-f" for="mRpS">Strategy</label><input class="d-in" id="mRpS" list="mRpStrategies" value="${esc(v.strategy)}" placeholder="No strategy" />
-      <datalist id="mRpStrategies">${names.map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>
-      <div class="d-row2"><div><label class="d-f" for="mRpMin">Minimum</label><input class="d-in num" id="mRpMin" inputmode="decimal" value="${esc(v.min)}" /></div>
-      <div><label class="d-f" for="mRpMax">Maximum</label><input class="d-in num" id="mRpMax" inputmode="decimal" value="${esc(v.max)}" /></div></div>`;
+    body = `<div class="d-kv"><label for="mRpS">strategy</label><input class="d-in" id="mRpS" list="mRpStrategies" value="${esc(v.strategy)}" placeholder="No strategy" />
+      <label for="mRpMin">min</label><input class="d-in num" id="mRpMin" inputmode="decimal" value="${esc(v.min)}" />
+      <label for="mRpMax">max</label><input class="d-in num" id="mRpMax" inputmode="decimal" value="${esc(v.max)}" /></div>
+      <datalist id="mRpStrategies">${names.map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
   }
-  box.innerHTML = `<h4>Repricer</h4>${body}<div id="mRpFoot"></div>`;
+  box.innerHTML = `<div class="d-card-head"><h4>Repricer</h4></div><div class="d-rp-body">${body}<div id="mRpFoot"></div></div>`;
   box.querySelectorAll(".d-in").forEach((el) => {
     el.addEventListener("input", rpEdit);
     el.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") el.blur(); });
@@ -1074,6 +1160,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
     localStorage.setItem("marketLastScanApi", usedApi);
   }
   const apiError = mScan.apiError, apiNone = mScan.apiNone;
+  actScan(full, stopped, robot, mScan.total);
   renderMarket();
   // 3) the results file for other apps — after every scan, finished or not
   await writeBbxExport({ scanId, startedAt: resume?.startedAt || mScan.startedAt, complete: full && !stopped });
@@ -1081,6 +1168,14 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   if (apiError) openApiModal(`The Walmart API part of the scan failed, so win rates and suggested prices are missing (buy boxes were read from the pages as usual). ${apiError}`, true);
   else if (apiNone) openApiModal(`Walmart's API connected, but returned nothing for any of your ${apiNone} SKU${apiNone === 1 ? "" : "s"}, so there are no win rates or suggested prices (buy boxes were read from the pages as usual). Pricing Insights only covers published items in this seller account, looked up by the exact SKU in Seller Center — check the SKUs match, and that these keys belong to the same account.`, true);
   else if (full && !stopped) showSummary();
+}
+// a full scan, in the activity log
+function actScan(full, stopped, robot, total) {
+  if (!full) return;
+  const fs = items.map((_, i) => i).filter((i) => idOf(items[i])).map(rowFacts);
+  const mins = mLastScanMs >= 90000 ? Math.round(mLastScanMs / 60000) + " min" : Math.round(mLastScanMs / 1000) + " s";
+  if (stopped) actAdd({ type: "scan", sku: `${total} listings`, text: robot ? "paused: Walmart asked for a robot check" : "stopped before the end", result: robot ? "PROBLEM" : "STOPPED" });
+  else actAdd({ type: "scan", sku: `${total} listings`, text: `${fs.filter((f) => f.lost).length} losing · ${fs.filter((f) => f.mine).length} winning · ${mins}`, result: "DONE" });
 }
 
 // ---- buy box check: the results file, the settings dialog -----------------------------------
@@ -1577,6 +1672,18 @@ window.addEventListener("keydown", (e) => {
     const at = rows.indexOf(mSelected);
     const ni = Math.min(rows.length - 1, Math.max(0, at + (e.key === "ArrowDown" ? 1 : -1)));
     if (rows[ni] != null) { mSelected = rows[ni]; mEditing = null; renderMarket(); shown[ni]?.scrollIntoView({ block: "nearest" }); }
+  }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (!document.querySelector(".modal-overlay:not(.hidden)") && !e.repeat) {
+    if (k === "/") { e.preventDefault(); $("mSearch").focus(); }
+    else if (k === "a") actToggle();
+    else if (k === "t") toggleView();
+    else if (k === "s" && e.shiftKey && !mScan.running) $("mScanBtn").click();
+    else if (k === "r") $("mRecheck")?.click();
+    else if (k === "m") $("mRpMatch")?.click();
+    else if (k === "p") { const b = $("mRpPush"); if (b && !b.disabled) b.click(); }
+    else if (k === "e") $("mExportBtn").click();
+    else if (k === ",") $("mBbxBtn").click();
   }
   e.stopImmediatePropagation();
 }, true);

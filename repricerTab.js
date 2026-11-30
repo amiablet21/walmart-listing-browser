@@ -330,7 +330,10 @@ $("rImportOk").addEventListener("click", async () => {
     if (rpr.test && (rpr.test.result === "sent" || rpr.test.result === "unclear")) {
       const feed = (rpr.sends || []).find((x) => x.feedId === rpr.test.feedId)?.feed || null;
       rResult = await rJudgeTest(feed ? { ok: true, ...feed } : null, { ok: true }, before);
-    } else rResult = { kind: "ok", html: `Loaded min and max for ${res.rows} SKU${res.rows === 1 ? "" : "s"} from your file.` };
+    } else {
+      rResult = { kind: "ok", html: `Loaded min and max for ${res.rows} SKU${res.rows === 1 ? "" : "s"} from your file.`, logged: true };
+      actAdd({ type: "import", sku: strategy, text: `min and max for ${res.rows} sku${res.rows === 1 ? "" : "s"}`, result: "DONE" });
+    }
     renderRepricerTab();
   } finally { $("rImportOk").disabled = false; }
 });
@@ -380,7 +383,12 @@ $("rSendOk").addEventListener("click", async () => {
     $("rSendErr").textContent = "Sending…";
     const res = await window.api.repricerSend(sending, { test }).catch((e) => ({ ok: false, error: String(e?.message || e) }));
     rSetState(res);
-    if (!res?.ok) { $("rSendErr").textContent = `Walmart did not take the upload: ${res?.error || "unknown error"}`; renderRTray(); return; }
+    if (!res?.ok) {
+      $("rSendErr").textContent = `Walmart did not take the upload: ${res?.error || "unknown error"}`;
+      actAdd({ type: "push", sku: sending.length === 1 ? sending[0].sku : `${sending.length} skus`, text: `not sent: ${res?.error || "unknown error"}`, result: "PROBLEM" });
+      renderRTray(); return;
+    }
+    for (const c of sending) actAdd({ id: `${res.feedId}|${rKey(c.sku)}`, type: "push", sku: c.sku, text: rDescribe(c), result: "WAITING" });
     const at = Date.now();
     for (const c of sending) rSent[rKey(c.sku)] = { change: c, feedId: res.feedId, at };
     rSave();
@@ -426,11 +434,19 @@ async function rFollow({ test, feedId, skus, now }) {
         rReconcile();
         for (const x of errs) { delete rSent[rKey(x.sku)]; } // a rejected change goes back to "waiting to be sent"
         rSave();
+        // the activity log: one line per SKU, now with Walmart's answer
+        const okSet = new Set((res?.applied || []).map(rKey));
+        for (const k of skus) {
+          const bad = errs.find((x) => rKey(x.sku) === rKey(k));
+          if (bad) actAdd({ id: `${feedId}|${rKey(k)}`, result: "REJECTED", note: String(bad.error || bad.state || "") });
+          else if (okSet.has(rKey(k))) actAdd({ id: `${feedId}|${rKey(k)}`, result: "ACCEPTED" });
+        }
         const done = (res?.applied || []).length, waiting = skus.filter((k) => rSent[rKey(k)]).length;
         rResult = errs.length
           ? { kind: "bad", html: `${done} of ${skus.length} accepted by Walmart. Rejected: ${errs.slice(0, 4).map((x) => `<b>${esc(x.sku)}</b> — ${esc(x.error || x.state)}`).join("; ")}${errs.length > 4 ? "…" : ""}. The rejected rows still show your edit.` }
           : waiting ? { kind: "info", html: `${skus.length} change${skus.length === 1 ? "" : "s"} sent.${took} ${done} confirmed so far; the rest are marked “Sent · waiting”. Import a fresh download from Seller Center to settle them.` }
           : { kind: "ok", html: `Done: Walmart accepted all ${skus.length} change${skus.length === 1 ? "" : "s"}. They now show as your current settings.` };
+        rResult.logged = true;
       }
       renderRepricerTab();
       return;

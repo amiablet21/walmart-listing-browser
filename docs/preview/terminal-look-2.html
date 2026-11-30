@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Terminal look</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 34px 36px; background: #4a5268; font: 13.5px/1.5 "Geist", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #0E1B3D; width: 1640px; }
+.tag { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 3px; }
+.why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 12px; }
+.win { background: #fff; border: 1px solid #1F45C4; box-shadow: 0 18px 50px rgba(0, 0, 0, .3); margin-bottom: 34px; display: flex; flex-direction: column; height: 900px; }
+.b { color: #1F45C4; } .mut { color: #7482A6; } .red { color: #C2321F; } .grn { color: #12804F; } .amb { color: #9A6A00; }
+b { font-weight: 600; }
+/* title bar */
+.bar { display: flex; align-items: center; gap: 22px; padding: 0 16px; height: 38px; background: #1F45C4; color: #fff; }
+.bar .t { font-weight: 600; } .bar .tabs { display: flex; gap: 4px; } .bar .tabs span { padding: 3px 10px; color: #C9D6FF; } .bar .tabs .on { background: #fff; color: #1F45C4; font-weight: 600; }
+.bar .r { margin-left: auto; color: #C9D6FF; }
+/* body */
+.body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 430px 1fr; border-bottom: 1px solid #1F45C4; }
+.pane { min-width: 0; display: flex; flex-direction: column; }
+.pane + .pane { border-left: 1px solid #1F45C4; }
+.ph { padding: 6px 14px; background: #EEF3FF; border-bottom: 1px solid #C9D6FF; color: #1F45C4; font-weight: 600; display: flex; gap: 10px; }
+.ph .r { margin-left: auto; font-weight: 400; color: #7482A6; }
+.prompt { padding: 8px 14px; border-bottom: 1px solid #E3E9F7; } .prompt .cur { display: inline-block; width: 8px; height: 15px; background: #1F45C4; vertical-align: -2px; margin-left: 2px; }
+.filt { padding: 6px 14px; border-bottom: 1px solid #E3E9F7; display: flex; gap: 14px; color: #7482A6; } .filt .on { color: #1F45C4; font-weight: 600; }
+.row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; padding: 6px 14px; border-bottom: 1px solid #F0F3FA; white-space: nowrap; }
+.row .s { color: #7482A6; overflow: hidden; text-overflow: ellipsis; }
+.row.sel { background: #1F45C4; color: #fff; } .row.sel .s, .row.sel .mut { color: #C9D6FF; } .row.sel .red, .row.sel .grn, .row.sel .b { color: #fff; }
+.row .e { text-align: right; }
+/* detail */
+.det { padding: 14px 18px; overflow: hidden; }
+.h1 { font-size: 18px; font-weight: 600; } .h1 small { font-size: 13px; font-weight: 400; }
+.cols { display: grid; grid-template-columns: 1fr 380px; gap: 18px; margin-top: 14px; }
+.box { border: 1px solid #C9D6FF; margin-bottom: 14px; }
+.box > .bh { padding: 4px 12px; background: #EEF3FF; color: #1F45C4; font-weight: 600; border-bottom: 1px solid #C9D6FF; display: flex; } .box > .bh .r { margin-left: auto; font-weight: 400; color: #7482A6; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 5px 12px; text-align: left; border-bottom: 1px solid #F0F3FA; } th { color: #7482A6; font-weight: 400; } tr:last-child td { border-bottom: 0; }
+.rt { text-align: right; } tr.me td { background: #EEF3FF; font-weight: 600; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; padding: 10px 12px; align-items: center; }
+.in { border: 1px solid #C9D6FF; padding: 4px 9px; font-weight: 600; } .in.c { border-color: #1F45C4; background: #EEF3FF; }
+.cmd { margin: 0 12px 12px; padding: 7px 10px; background: #1F45C4; color: #fff; font-weight: 600; text-align: center; }
+.note { padding: 0 12px 10px; color: #7482A6; }
+/* log */
+.log { height: 210px; display: flex; flex-direction: column; }
+.log .lines { padding: 6px 14px; overflow: hidden; }
+.ln { display: grid; grid-template-columns: 78px 62px 250px 1fr 110px; gap: 10px; padding: 2px 0; white-space: nowrap; }
+/* keys */
+.keys { display: flex; gap: 22px; padding: 6px 14px; background: #EEF3FF; border-top: 1px solid #C9D6FF; color: #7482A6; } .keys b { color: #1F45C4; }
+.tg { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: #fff; padding: 0 6px; line-height: 17px; vertical-align: 1px; }
+.tg.b { background: #1F45C4; } .tg.red { background: #C2321F; } .tg.grn { background: #12804F; } .tg.amb { background: #9A6A00; } .tg.mut { background: #7482A6; color: #fff; }
+.row.sel .tg.b { background: #fff; color: #1F45C4 !important; } .row.sel .tg.red { background: #fff; color: #C2321F !important; }
+.lk { color: #1F45C4; text-decoration: underline; text-underline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<p class="tag">Same layout · normal font · no brackets</p>
+<p class="why">The layout you liked, unchanged. The typewriter font is replaced by the app's own font, and the bracket labels are solid colour blocks.</p>
+<div class="win">
+  <div class="bar"><span class="t">WALMART LISTING BROWSER</span><div class="tabs"><span>1:INCENTIVE LIST</span><span class="on">2:MARKET</span></div>
+    <span class="r">scan 9:59 PM · 197 listings · next 12:59 AM · v0.9.0</span></div>
+
+  <div class="body">
+    <div class="pane">
+      <div class="ph">LISTINGS<span class="r">85 of 225</span></div>
+      <div class="prompt"><span class="b">&gt;</span> search sku or seller<span class="cur"></span></div>
+      <div class="filt"><span>all 225</span><span class="on" style="box-shadow:inset 0 -2px 0 #1F45C4">losing 85</span><span>winning 135</span><span>funded 8</span><span>oos 9</span></div>
+      <div class="row sel"><span>&gt;</span><div><b>X133-64GB-GRAY-1</b> <span class="tg b">WALMART FUNDED</span><div class="s">buy box: Lifeline786</div></div><div class="e"><span class="tg red">LOSING</span><div>+$5.09</div></div></div>
+      <div class="row"><span></span><div><b>SM-X133-64GB-GREY</b><div class="s">buy box: The Sahara Global</div></div><div class="e"><span class="tg red">LOSING</span><div>-$8.01</div></div></div>
+      <div class="row"><span></span><div><b>X135-64GB-GRAY-LTE</b><div class="s">buy box: The Sahara Global</div></div><div class="e"><span class="tg red">LOSING</span><div>+$11.70</div></div></div>
+      <div class="row"><span></span><div><b>X135-128GB-GRAY-GLOBAL-1</b><div class="s">buy box: Techmate Intl.</div></div><div class="e"><span class="tg red">LOSING</span><div>+$10.01</div></div></div>
+      <div class="row"><span></span><div><b>X230-128GB-SILVER-GLOBAL</b><div class="s">buy box: Spice Mobile</div></div><div class="e"><span class="tg red">LOSING</span><div>+$10.99</div></div></div>
+      <div class="row"><span></span><div><b>X230-256GB-GRAY-1</b> <span class="tg b">WALMART FUNDED</span><div class="s">buy box: Virtual Depot</div></div><div class="e"><span class="tg red">LOSING</span><div>$349.00</div></div></div>
+      <div class="row"><span></span><div><b>S26-ULTRA-512GB-BLUE-1</b><div class="s">buy box: HotDeals · $70 under next</div></div><div class="e"><span class="tg grn">WINNING</span><div>$1159.99</div></div></div>
+      <div class="row"><span></span><div><b>X400256GBSILV-INTL</b><div class="s">buy box: Techmate Intl.</div></div><div class="e"><span class="tg mut">OUT OF STOCK</span><div>$329.98</div></div></div>
+      <div class="row"><span></span><div><b>X236-128GB-GRAY-2</b><div class="s">buy box: HotDeals</div></div><div class="e"><span class="tg grn">WINNING</span><div>$244.99</div></div></div>
+    </div>
+
+    <div class="pane det">
+      <div class="h1">X133-64GB-GRAY-1 <span class="tg b">WALMART FUNDED</span> <span class="tg red">LOSING +$5.09</span></div>
+      <div class="mut">item 19132403534 · read 9:41 PM · <span class="lk">screenshot</span> &nbsp;<span class="lk">open on walmart</span> &nbsp;<span class="lk">re-check</span> &nbsp;<span class="lk">diagnostics</span></div>
+      <div class="cols">
+        <div>
+          <div class="box"><div class="bh">SELLERS<span class="r">7</span></div>
+            <table><tr><th style="width:40px">#</th><th>seller</th><th class="rt">price</th></tr>
+              <tr><td class="mut">1</td><td>Lifeline786 <span class="tg b">BUY BOX</span> <span class="tg amb">WFS</span></td><td class="rt">$129.90</td></tr>
+              <tr><td class="mut">2</td><td>Elec Store SM <span class="tg amb">WFS</span></td><td class="rt">$130.00</td></tr>
+              <tr class="me"><td>3</td><td>HotDeals <span class="tg b">YOU</span></td><td class="rt">$134.99</td></tr>
+              <tr><td class="mut">4</td><td>Virtual Depot <span class="tg amb">WFS</span></td><td class="rt">$136.95</td></tr>
+              <tr><td class="mut">5</td><td>The Wireless Circle</td><td class="rt">$136.95</td></tr>
+              <tr><td class="mut">6</td><td>DealZone Inc</td><td class="rt">$136.95</td></tr>
+              <tr><td class="mut">7</td><td>Spice Mobile</td><td class="rt">$149.00</td></tr></table></div>
+          <div class="box"><div class="bh">AMAZON<span class="r">1 linked</span></div>
+            <table><tr><td>Samsung Galaxy Tab A11 64GB Gray <span class="mut">B0TESTASIN</span></td><td class="rt red">$128.50</td></tr>
+              <tr><td class="mut" colspan="2"><span class="b">&gt;</span> paste amazon url or asin</td></tr></table></div>
+        </div>
+        <div>
+          <div class="box"><div class="bh">REPRICER</div>
+            <div class="kv"><span class="mut">strategy</span><span class="in">IMRAN BUY BOX 2</span><span class="mut">min</span><span class="in c">129.90</span><span class="mut">max</span><span class="in">134.99</span></div>
+            <div class="note">min 129.99 → 129.90 · <span class="lk">undo</span></div>
+            <div class="cmd">PUSH TO WALMART</div></div>
+          <div class="box"><div class="bh">INCENTIVE</div><div class="kv" style="grid-template-columns:1fr auto"><span><span class="tg b">WALMART FUNDED</span> active</span><span class="mut">6% fee</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="log">
+    <div class="ph">ACTIVITY<span class="mut" style="font-weight:400">all · pushes · scans · problems</span><span class="r">2 new · <span class="lk">clear</span></span></div>
+    <div class="lines">
+      <div class="ln"><span class="mut">10:42 PM</span><span class="b">PUSH</span><b>X400256GBSILV-INTL</b><span>min 409.99 → 419.99</span><span><span class="tg grn">ACCEPTED</span></span></div>
+      <div class="ln"><span class="mut">10:31 PM</span><span class="b">PUSH</span><b>X133-64GB-GRAY-1</b><span>min 129.99 → 128.99</span><span><span class="tg amb">WAITING</span></span></div>
+      <div class="ln"><span class="mut">10:12 PM</span><span class="b">PUSH</span><b>S26-256GB-VIOLET-INT</b><span>max 899.99 → 879.99 · strategy name is invalid</span><span><span class="tg red">REJECTED</span></span></div>
+      <div class="ln"><span class="mut"> 9:59 PM</span><span class="b">SCAN</span><span>197 listings</span><span>85 losing · 135 winning · 41 min</span><span><span class="tg grn">DONE</span></span></div>
+      <div class="ln"><span class="mut"> 6:14 PM</span><span class="b">IMPORT</span><span>IMRAN BUY BOX 2</span><span>min and max for 197 skus</span><span><span class="tg grn">DONE</span></span></div>
+      <div class="ln"><span class="mut">yesterday</span><span class="b">PUSH</span><span>3 skus</span><span>3 changes</span><span><span class="tg grn">ACCEPTED</span></span></div>
+    </div>
+  </div>
+  <div class="keys"><span><b>↑↓</b> move</span><span><b>/</b> search</span><span><b>S</b> scan</span><span><b>R</b> re-check</span><span><b>M</b> match buy box</span><span><b>P</b> push</span><span><b>E</b> export</span><span><b>A</b> hide activity</span><span><b>,</b> settings</span></div>
+</div>
+
+</body>
+</html>

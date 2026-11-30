@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Activity feed options</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+@font-face { font-family: "Geist Mono"; src: url("../../fonts/GeistMono-Regular.otf") format("opentype"); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 34px 36px; background: #5d6478; font: 13.5px/1.45 "Geist", system-ui, sans-serif; color: #101936; width: 1560px; }
+.tag { color: #fff; font-weight: 600; font-size: 16px; margin: 0 0 3px; }
+.why { color: #DCE2F2; font-size: 13px; margin: 0 0 12px; }
+.win { background: #F4F6FB; border-radius: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, .3); overflow: hidden; margin-bottom: 34px; position: relative; height: 560px; }
+.top { display: flex; align-items: center; gap: 8px; padding: 0 22px; height: 56px; background: #fff; border-bottom: 1px solid #E3E8F2; }
+.top b.app { font-size: 14px; margin-right: 14px; }
+.tab { padding: 7px 12px; border-radius: 8px; font-weight: 600; color: #6B7693; } .tab.on { background: #E9EFFF; color: #2450D8; }
+.top .r { margin-left: auto; display: flex; align-items: center; gap: 8px; color: #6B7693; font-size: 12.5px; }
+.btn { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; border-radius: 9px; padding: 8px 14px; border: 1px solid #D5DCEA; background: #fff; white-space: nowrap; }
+.btn.p { background: #2450D8; border-color: #2450D8; color: #fff; } .btn.on { background: #E9EFFF; border-color: #C9D6FF; color: #2450D8; }
+.n { display: inline-block; min-width: 18px; text-align: center; font-size: 11px; font-weight: 600; color: #fff; background: #D14343; border-radius: 9px; padding: 1px 5px; }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; }
+.mut { color: #6B7693; }
+.ghost { position: absolute; inset: 56px 0 0 0; padding: 22px 26px; }
+.ghost .blk { background: #fff; border: 1px solid #E3E8F2; border-radius: 14px; }
+.shade { position: absolute; inset: 56px 0 0 0; background: rgba(16, 25, 54, .22); }
+.drawer { position: absolute; top: 56px; right: 0; bottom: 0; width: 470px; background: #fff; box-shadow: -14px 0 40px rgba(16, 25, 54, .18); display: flex; flex-direction: column; }
+.dh { display: flex; align-items: center; padding: 18px 22px 12px; } .dh b { font-size: 16px; flex: 1 1 auto; }
+.chips { display: flex; gap: 16px; padding: 0 22px; border-bottom: 1px solid #E3E8F2; font-weight: 600; color: #6B7693; } .chips span { padding: 8px 0; } .chips .on { color: #101936; box-shadow: inset 0 -2px 0 #2450D8; }
+.day { padding: 12px 22px 4px; font-size: 12px; font-weight: 600; color: #6B7693; }
+.ev { display: flex; gap: 12px; padding: 10px 22px; border-bottom: 1px solid #EEF1F7; }
+.ic { flex: none; width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+.ic.ok { background: #E4F6EC; color: #17794F; } .ic.bad { background: #FDECE8; color: #B4321F; } .ic.info { background: #E9EFFF; color: #2450D8; } .ic.wait { background: #FFF1C2; color: #6B5300; }
+.ev .g { flex: 1 1 auto; min-width: 0; } .ev .g b { display: block; } .ev .g span { color: #6B7693; font-size: 12.5px; }
+.ev time { flex: none; color: #6B7693; font-size: 12px; }
+/* option B: page */
+.page { position: absolute; inset: 56px 0 0 0; padding: 22px 26px; }
+.page .card { background: #fff; border: 1px solid #E3E8F2; border-radius: 14px; overflow: hidden; }
+.page table { width: 100%; border-collapse: collapse; }
+.page th { text-align: left; font-size: 12px; font-weight: 600; color: #6B7693; padding: 10px 18px; background: #FAFBFD; border-bottom: 1px solid #E3E8F2; }
+.page td { padding: 12px 18px; border-bottom: 1px solid #EEF1F7; } .page tr:last-child td { border-bottom: 0; }
+.st { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; }
+.st.ok { color: #17794F; background: #E4F6EC; } .st.bad { color: #B4321F; background: #FDECE8; } .st.info { color: #2450D8; background: #E9EFFF; } .st.wait { color: #6B5300; background: #FFF1C2; }
+.bar2 { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; font-weight: 600; color: #6B7693; } .bar2 .on { color: #101936; box-shadow: inset 0 -2px 0 #2450D8; padding-bottom: 6px; } .bar2 span { padding-bottom: 6px; }
+</style>
+</head>
+<body>
+
+<p class="tag">A · Activity button, opens a side list</p>
+<p class="why">The green bar goes away. An Activity button sits in the header with a red count for anything new; clicking it slides this list in over the page.</p>
+<div class="win">
+  <div class="top"><b class="app">Walmart Listing Browser</b><span class="tab">Incentive price list</span><span class="tab on">Market</span>
+    <div class="r"><span>Last scan 9:59 PM</span><span class="btn">Export</span><span class="btn">Import settings</span><span class="btn">Scan settings</span><span class="btn on">Activity <span class="n">2</span></span><span class="btn p">Scan now</span></div></div>
+  <div class="ghost"><div class="blk" style="height:100%"></div></div>
+  <div class="shade"></div>
+  <div class="drawer">
+    <div class="dh"><b>Activity</b><span class="mut">Clear</span></div>
+    <div class="chips"><span class="on">All</span><span>Pushes</span><span>Scans</span><span>Problems</span></div>
+    <div class="day">Today</div>
+    <div class="ev"><span class="ic ok">✓</span><div class="g"><b class="mono">X400256GBSILV-INTL</b><span>Min $409.99 → $419.99 · Walmart accepted</span></div><time>10:42 PM</time></div>
+    <div class="ev"><span class="ic wait">…</span><div class="g"><b class="mono">X133-64GB-GRAY-1</b><span>Min $129.99 → $128.99 · sent, waiting for Walmart</span></div><time>10:31 PM</time></div>
+    <div class="ev"><span class="ic bad">!</span><div class="g"><b class="mono">S26-256GB-VIOLET-INT</b><span>Max $899.99 → $879.99 · Walmart rejected: strategy name is invalid</span></div><time>10:12 PM</time></div>
+    <div class="ev"><span class="ic info">⟳</span><div class="g"><b>Scan finished</b><span>197 listings · 85 losing · 135 winning · 41 min</span></div><time>9:59 PM</time></div>
+    <div class="ev"><span class="ic info">↓</span><div class="g"><b>Strategy imported</b><span>IMRAN BUY BOX 2 · min and max for 197 SKUs</span></div><time>6:14 PM</time></div>
+    <div class="day">Yesterday</div>
+    <div class="ev"><span class="ic ok">✓</span><div class="g"><b>3 changes pushed</b><span>Walmart accepted all 3</span></div><time>4:20 PM</time></div>
+  </div>
+</div>
+
+<p class="tag">B · Activity as its own tab</p>
+<p class="why">A third tab next to Market with the full history as a table. More room, but you leave the Market tab to look at it.</p>
+<div class="win" style="height:470px">
+  <div class="top"><b class="app">Walmart Listing Browser</b><span class="tab">Incentive price list</span><span class="tab">Market</span><span class="tab on">Activity <span class="n">2</span></span>
+    <div class="r"><span>Last scan 9:59 PM</span><span class="btn p">Scan now</span></div></div>
+  <div class="page">
+    <div class="bar2"><span class="on">All</span><span>Pushes</span><span>Scans</span><span>Problems</span><span style="margin-left:auto;font-weight:400">Clear</span></div>
+    <div class="card"><table>
+      <tr><th style="width:150px">When</th><th style="width:130px">What</th><th style="width:260px">SKU</th><th>Details</th><th style="width:140px">Result</th></tr>
+      <tr><td class="mut">Today 10:42 PM</td><td>Push</td><td class="mono">X400256GBSILV-INTL</td><td>Min $409.99 → $419.99</td><td><span class="st ok">Accepted</span></td></tr>
+      <tr><td class="mut">Today 10:31 PM</td><td>Push</td><td class="mono">X133-64GB-GRAY-1</td><td>Min $129.99 → $128.99</td><td><span class="st wait">Waiting</span></td></tr>
+      <tr><td class="mut">Today 10:12 PM</td><td>Push</td><td class="mono">S26-256GB-VIOLET-INT</td><td>Max $899.99 → $879.99 · strategy name is invalid</td><td><span class="st bad">Rejected</span></td></tr>
+      <tr><td class="mut">Today 9:59 PM</td><td>Scan</td><td class="mut">197 listings</td><td>85 losing · 135 winning · 41 min</td><td><span class="st info">Finished</span></td></tr>
+      <tr><td class="mut">Today 6:14 PM</td><td>Import</td><td class="mut">197 SKUs</td><td>IMRAN BUY BOX 2 · min and max loaded</td><td><span class="st info">Done</span></td></tr>
+      <tr><td class="mut">Yesterday 4:20 PM</td><td>Push</td><td class="mut">3 SKUs</td><td>3 changes</td><td><span class="st ok">Accepted</span></td></tr>
+    </table></div>
+  </div>
+</div>
+
+</body>
+</html>
