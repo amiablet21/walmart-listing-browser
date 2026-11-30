@@ -1699,3 +1699,20 @@ body.term #market .d-list tr.go:hover td { background: #F5F8FF; }
 body.term .set-form { padding: 2px 16px 12px; } body.term .set-form label { color: #7482A6; }
 body.term .set-form input { border-radius: 0; border-color: #C9D5F5; } body.term .set-form input:focus { border-color: #1F45C4; box-shadow: 0 0 0 2px rgba(31, 69, 196, .2); }
 body.term .set-dot { border-radius: 0; }
+
+/* The sheet's right-hand pane showing the selected row's Market scan */
+body.pane-mkt #market { display: flex; flex-direction: column; position: fixed; z-index: 4; min-width: 0; overflow: hidden; background: #F4F6FB; color: #101936; font-size: 13.5px; }
+body.term.pane-mkt #market { background: #fff; color: #0E1B3D; font-variant-numeric: tabular-nums; }
+body.pane-mkt #market > .m-head, body.pane-mkt #market #mTableWrap, body.pane-mkt #market .m-act, body.pane-mkt #market .m-keys, body.pane-mkt #market #compBody { display: none !important; }
+body.pane-mkt #market .m-body { border-bottom: 0; }
+body.pane-mkt #market .m-panel { padding: 18px 20px 22px; }
+body.term.pane-mkt #market .m-panel { padding: 12px 14px 16px; }
+body.pane-mkt-narrow #market .d-two { grid-template-columns: minmax(0, 1fr); }
+body.pane-mkt #zoomOut, body.pane-mkt #zoomIn { display: none; }
+body.pane-mkt.resizing #market { pointer-events: none; }
+/* in a narrow pane everything is one column: sellers, then the repricer and stock, then the rest */
+body.pane-mkt-narrow #market .d-two { gap: 14px; }
+body.pane-mkt-narrow #market .d-col { display: contents; }
+body.pane-mkt-narrow #market .d-sell { order: 1; } body.pane-mkt-narrow #market .d-rp { order: 2; } body.pane-mkt-narrow #market .d-lw { order: 3; }
+body.pane-mkt-narrow #market .d-prod { order: 4; } body.pane-mkt-narrow #market .d-incbox { order: 5; } body.pane-mkt-narrow #market .d-amz { order: 6; }
+body.pane-mkt-narrow #market .m-notes { order: 7; } body.pane-mkt-narrow #market .m-store { order: 8; }

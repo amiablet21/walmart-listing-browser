@@ -1158,10 +1158,11 @@ function slotBounds() {
   return { x: r.left, y: r.top, width: r.width, height: r.height };
 }
 
-// which side of Walmart the pane shows: "customer" (the selected row's public
-// listing) or "seller" (a free-browsing Seller Center session, independent of
-// row selection — it loads once and row clicks never navigate it)
-let paneMode = localStorage.getItem("paneMode") === "seller" ? "seller" : "customer";
+// what the pane shows: "customer" (the selected row's public listing), "seller"
+// (a free-browsing Seller Center session, independent of row selection — it
+// loads once and row clicks never navigate it) or "market" (the selected row's
+// Market scan: sellers, repricer, stock and sales — drawn by market.js)
+let paneMode = ["seller", "market"].includes(localStorage.getItem("paneMode")) ? localStorage.getItem("paneMode") : "customer";
 
 // The whole right pane can be closed (× in its header) so the sheet gets the
 // full window; "Show listing pane" in the toolbar brings it back. Remembered.
@@ -1244,6 +1245,7 @@ $("splitBar").addEventListener("mousedown", (e) => {
   const move = (ev) => {
     const w = Math.min(Math.max(ev.clientX, 340), window.innerWidth - 320);
     side.style.width = w + "px";
+    if (paneMode === "market") dockListing(); // the Market scan follows the bar as it moves
   };
   const up = () => {
     document.removeEventListener("mousemove", move);
@@ -1272,7 +1274,7 @@ applySheetZoom();
 // shown while walmart.com loads (the main process hides the native pane and
 // tells us when loading starts/stops)
 window.api.onListingLoading((loading) => {
-  const show = loading &&
+  const show = loading && paneMode !== "market" &&
     (paneMode === "seller" || (selected >= 0 && !!items[selected]?.itemId));
   $("loadingOverlay").classList.toggle("hidden", !show);
 });

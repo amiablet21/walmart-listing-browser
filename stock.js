@@ -57,17 +57,17 @@ function lwProductCard(it) {
   const bySku = new Map();
   items.forEach((x, j) => { const k = lwKey(x.sku); if (k && !bySku.has(k)) bySku.set(k, j); });
   const rows = r.listings.map((l) => {
-    const k = lwKey(l.sku), j = bySku.get(k), other = lwRow(l.sku);
+    const k = lwKey(l.sku), j = bySku.get(k);
     const f = j != null && k !== me ? rowFacts(j) : null;
     const status = k === me ? `<span class="m-muted">this listing</span>`
       : j == null ? `<span class="m-muted">not on your price list</span>`
       : f.bb && f.mine ? `<span class="m-st w">Winning</span>` : f.bb && f.lost ? `<span class="m-st l">Losing</span>` : `<span class="m-muted">not scanned</span>`;
     return `<tr class="${k === me ? "me" : ""}${j != null && k !== me ? " go" : ""}" ${j != null && k !== me ? `data-sib="${j}" title="Open this listing"` : ""}>
       <td>${esc(l.sku)}${l.wfs ? `<span class="d-tag wfs" title="Fulfilled by Walmart">WFS</span>` : ""}</td>
-      <td class="r">${l.wfsQty ? lwNum(l.wfsQty[1]) : "—"}</td><td class="r">${other ? lwNum(other.sold[2]) : "—"}</td><td class="r">${status}</td></tr>`;
+      <td class="r">${status}</td></tr>`;
   }).join("");
   return `<div class="m-card d-prod"><div class="d-card-head"><h4>Linnworks</h4><span class="m-muted" title="${esc(r.title || "")}"><b>${esc(r.lwSku)}</b> · ${r.listings.length} Walmart listing${r.listings.length === 1 ? "" : "s"}</span></div>
-    <table class="d-sellers d-list"><thead><tr><th>Walmart listing</th><th class="r">WFS stock</th><th class="r">Sold 30 days</th><th class="r"></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <table class="d-sellers d-list"><thead><tr><th>Walmart listing</th><th class="r"></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 // ---- Connections box ---------------------------------------------------------------------------

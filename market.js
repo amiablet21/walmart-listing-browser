@@ -16,14 +16,41 @@ const inMarket = () => appTab === "market";
 // native Walmart pane would otherwise paint over the market table.
 const baseDockListing = dockListing;
 dockListing = function () {
-  if (appTab !== "sheet") { window.api.hideListing(); return; }
+  if (appTab !== "sheet") { paneMarketOff(); window.api.hideListing(); return; }
+  if (mktPane()) { window.api.hideListing(); $("slotPlaceholder").style.display = "none"; paneMarketShow(); return; }
+  paneMarketOff();
   baseDockListing();
 };
 const baseRender = render;
 render = function () {
   baseRender();
   if (inMarket()) renderMarket();
+  else if (mktPane()) { if (!rpTyping()) paneMarketDraw(); }
+  else paneMarketOff(); // the pane was closed, or switched back to the Walmart page
 };
+
+// The sheet's right-hand pane can show the selected row's Market scan instead
+// of the Walmart page (the third button on the pane's switch). The Market
+// section is laid over the pane's slot, with only its SKU panel showing.
+const mktPane = () => appTab === "sheet" && paneMode === "market" && !paneClosed;
+function paneMarketOff() {
+  if (!document.body.classList.contains("pane-mkt")) return;
+  document.body.classList.remove("pane-mkt", "pane-mkt-narrow");
+  const st = $("market").style;
+  st.left = st.top = st.width = st.height = "";
+}
+function paneMarketShow() {
+  const b = slotBounds();
+  Object.assign($("market").style, { left: b.x + "px", top: b.y + "px", width: b.width + "px", height: b.height + "px" });
+  document.body.classList.add("pane-mkt");
+  document.body.classList.toggle("pane-mkt-narrow", b.width < 880);
+  paneMarketDraw();
+}
+function paneMarketDraw() {
+  if (mSelected !== selected) { mSelected = selected; mEditing = null; }
+  factsMemo = new Map();
+  try { renderPanel(); } finally { factsMemo = null; }
+}
 
 let tabSwap = 0;
 function setTab(t) {
@@ -39,6 +66,7 @@ function setTab(t) {
   setTabNow(next);
 }
 function setTabNow(t) {
+  paneMarketOff();
   appTab = ["market", "repricer", "comp"].includes(t) ? t : "sheet";
   localStorage.setItem("appTab", appTab);
   // the Competitors tab lives inside the Market section: same header, its own body
@@ -357,7 +385,7 @@ function rowMatches(i) {
 
 // ---- rendering: the table ---------------------------------------------------------
 function renderMarket() {
-  if (!inMarket()) return;
+  if (!inMarket()) { if (mktPane() && !rpTyping()) paneMarketDraw(); return; }
   factsMemo = new Map();
   try { renderMarketNow(); } finally { factsMemo = null; }
 }
@@ -687,7 +715,7 @@ function renderPanel() {
     noteTimer = setTimeout(() => { saveQuiet(); $("mNoteState").textContent = "Saved"; setTimeout(() => { if ($("mNoteState")) $("mNoteState").textContent = ""; }, 1500); }, 400);
   });
   note?.addEventListener("blur", () => { if (it.note !== undefined) saveQuiet(); });
-  p.querySelectorAll("[data-sib]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); mSelected = Number(a.dataset.sib); mEditing = null; renderMarket(); }));
+  p.querySelectorAll("[data-sib]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); if (mktPane()) { select(Number(a.dataset.sib)); return; } mSelected = Number(a.dataset.sib); mEditing = null; renderMarket(); }));
   p.querySelector("#mRecheck")?.addEventListener("click", () => runMarketScan([i]));
   p.querySelector("#mReadPage")?.addEventListener("click", () => readPageFor(i));
   p.querySelector("#mSnapshot")?.addEventListener("click", async () => {
@@ -877,7 +905,7 @@ const rpSku = () => String(items[mSelected]?.sku ?? "").trim();
 function rpTyping() { const a = document.activeElement; return !!a && $("mPanel").contains(a) && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); }
 // The Repricer tab's state changed (an import, a send, an upload being followed).
 function rpSync() {
-  if (!inMarket()) return;
+  if (!inMarket() && !mktPane()) return;
   // what the Repricer code has to say goes into the activity log (a push logs its own lines, per SKU)
   if (rpOn() && rResult) {
     if (!rResult.logged) actAdd({ type: rResult.kind === "bad" ? "problem" : "info", text: actPlain(rResult.html), result: rResult.kind === "bad" ? "PROBLEM" : rResult.kind === "ok" ? "DONE" : "INFO" });
@@ -988,7 +1016,7 @@ $("mPanel").addEventListener("click", (e) => {
   else if (id === "rRestore") rRestore();
 });
 $("mRpImport").addEventListener("click", () => { if (rpOn()) openRImport(); });
-setInterval(() => { if (inMarket() && $("mRpFoot")) renderRpFoot(); }, 1000);
+setInterval(() => { if ((inMarket() || mktPane()) && $("mRpFoot")) renderRpFoot(); }, 1000);
 
 // ---- the screenshot pop-up (the eye in a row's panel) --------------------------------
 let shotShown = null;
