@@ -270,7 +270,27 @@ const SETTLE_SCRIPT = `(() => {
 // page's animations finished, then with the other way of taking it; if it is
 // still blank it comes back marked { blank, debug, fullPng } so the caller can
 // keep the evidence.
+// A sellers panel is as tall as the window, so a short list leaves a long white
+// tail under the last seller: cut the picture a little below the last thing drawn.
+function trimTail(png) {
+  try {
+    const img = nativeImage.createFromBuffer(png);
+    const p = pixels(img);
+    const step = Math.max(1, Math.floor(p.w / 160));
+    let last = -1;
+    for (let y = p.h - 1; y >= 0 && last < 0; y--) {
+      for (let x = 0; x < p.w; x += step) { const i = (y * p.w + x) * 4; if (p.data[i] < 235 || p.data[i + 1] < 235 || p.data[i + 2] < 235) { last = y; break; } }
+    }
+    const keep = Math.min(p.h, last + Math.round(28 * p.ratio));
+    if (last < 0 || p.h - keep < 40 * p.ratio) return png; // nothing worth cutting
+    return nativeImage.createFromBitmap(p.data.subarray(0, p.w * keep * 4), { width: p.w, height: keep }).toPNG();
+  } catch { return png; }
+}
 async function captureShot(v, kind) {
+  const got = await captureChecked(v, kind);
+  return got && !got.blank && got.kind === "panel" ? { ...got, png: trimTail(got.png) } : got;
+}
+async function captureChecked(v, kind) {
   const first = await captureOnce(v, kind);
   if (!first || !mostlyBlank(first.png)) return first;
   const diag = await run(v, DIAG_SCRIPT);
@@ -332,4 +352,4 @@ async function captureOnce(v, kind) {
   }
 }
 
-module.exports = { captureShot, captureStitched, GEOM_SCRIPT };
+module.exports = { captureShot, captureStitched, GEOM_SCRIPT, trimTail };

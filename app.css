@@ -1366,3 +1366,6 @@ body.term #market .act-none { padding: 6px 0; }
 #market .m-act .m-st { text-transform: capitalize; }
 body.term #market .m-act { padding-top: 0; border-top: 0; }
 body.term #market .m-act .m-st { text-transform: uppercase; }
+/* the screenshot pop-up: narrower, so the picture isn't blown up */
+.modal.shot-card { width: min(420px, 94vw); max-height: 86vh; }
+.shot-body { padding: 12px; }
