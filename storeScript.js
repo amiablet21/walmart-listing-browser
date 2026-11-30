@@ -13,7 +13,7 @@ async function readStorePage() {
   for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 24000); y += 900) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 110)); }
   window.scrollTo(0, 0);
   const byId = new Map();
-  const add = (id, title, price, seller, variantOf, rating, reviews) => {
+  const add = (id, title, price, seller, variantOf, rating, reviews, stock) => {
     id = String(id ?? "").trim();
     if (!/^\d{5,}$/.test(id)) return;
     const p = byId.get(id) || { itemId: id, title: "", price: null, seller: null };
@@ -21,6 +21,7 @@ async function readStorePage() {
     if (!p.title && title) p.title = String(title).replace(/\s+/g, " ").trim().slice(0, 240);
     if (p.price == null && price > 0) p.price = price;
     if (!p.seller && seller) p.seller = String(seller).trim().slice(0, 80);
+    if (p.stock == null && stock != null) p.stock = !!stock;
     rating = Number(rating); reviews = Number(reviews);
     if (p.rating == null && rating > 0 && rating <= 5) p.rating = Math.round(rating * 10) / 10;
     if (p.reviews == null && reviews >= 0 && Number.isFinite(reviews) && (reviews > 0 || p.rating != null || rating > 0)) p.reviews = Math.round(reviews);
@@ -45,10 +46,13 @@ async function readStorePage() {
           const rt = typeof o.rating === "object" && o.rating ? o.rating : null;
           const rating = o.averageRating ?? rt?.averageRating ?? o.customerRating ?? (rt ? null : o.rating);
           const reviews = o.numberOfReviews ?? rt?.numberOfReviews ?? o.reviewCount ?? o.numReviews ?? o.totalReviewCount;
+          // in stock or not, when the data says
+          const av = String(o.availabilityStatusV2?.value ?? o.availabilityStatus ?? o.availabilityStatusDisplayValue ?? "");
+          const stock = o.isOutOfStock === true || /out.?of.?stock|unavailable|not.?available/i.test(av) ? false : /in.?stock|available/i.test(av) ? true : null;
           const short = name.trim();
           const variant = !!parent && String(id) !== parent.id && short.length <= 45 && short.length < parent.name.length * 0.6;
-          if (variant) add(id, parent.name + " — " + short, price, o.sellerName ?? o.sellerDisplayName ?? null, parent.id, rating, reviews);
-          else { add(id, name, price, o.sellerName ?? o.sellerDisplayName ?? null, null, rating, reviews); here = { id: String(id), name: short }; }
+          if (variant) add(id, parent.name + " — " + short, price, o.sellerName ?? o.sellerDisplayName ?? null, parent.id, rating, reviews, stock);
+          else { add(id, name, price, o.sellerName ?? o.sellerDisplayName ?? null, null, rating, reviews, stock); here = { id: String(id), name: short }; }
         }
       }
       for (const k in o) walk(o[k], d + 1, here);
@@ -70,7 +74,7 @@ async function readStorePage() {
     const title = a.getAttribute("aria-label") || a.querySelector("span")?.textContent || a.textContent || card.querySelector("img")?.alt || "";
     // "4.2 out of 5 Stars. 3986 reviews" is printed (often hidden) in each card
     const rm = /([\d.]+) out of 5 stars?\.?\s*([\d,]+)?\s*(?:reviews?|ratings?)?/i.exec(text);
-    add(m[1], title, pm ? num(pm[1]) : null, null, null, rm ? num(rm[1]) : null, rm && rm[2] ? num(rm[2]) : null);
+    add(m[1], title, pm ? num(pm[1]) : null, null, null, rm ? num(rm[1]) : null, rm && rm[2] ? num(rm[2]) : null, /\bout of stock\b/i.test(text) ? false : null);
   }
   out.items = [...byId.values()].filter((x) => x.title);
   // Variants that weren't nested inside their product in the data still follow it

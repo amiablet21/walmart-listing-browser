@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Profit options</title><style>@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+*{box-sizing:border-box} body{margin:0;padding:22px 28px 30px;background:#5d6478;font:13px/1.45 "Geist",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#0E1B3D;width:1500px}
+.lab{color:#fff;font-weight:600;font-size:15px;margin:0 0 2px}.why{color:#DCE2F2;font-size:12.5px;margin:0 0 10px}
+.row{display:flex;gap:26px;align-items:flex-start}.col{width:460px;flex:none}
+.pane{background:#fff;padding:14px}
+.card{border:1px solid #C9D5F5;margin-bottom:14px}.ch{display:flex;justify-content:space-between;background:#EEF3FF;border-bottom:1px solid #C9D5F5;padding:6px 14px;color:#1F45C4;font-weight:600;text-transform:uppercase}.ch span{color:#7482A6;font-weight:400;text-transform:none}
+.big{display:flex}.big div{flex:1;padding:8px 14px}.big small,.sold small{display:block;color:#7482A6;font-size:11.5px}.big b{font-size:19px}.big i{display:block;font-style:normal;font-size:11.5px;color:#17794F;font-weight:600}
+.sold{display:flex;border-top:1px solid #DCE5FB}.sold div{flex:1;padding:8px 14px;border-left:1px solid #DCE5FB}.sold div:first-child{border-left:0}.sold b{font-size:16px}
+.line{display:flex;justify-content:space-between;padding:7px 14px;border-top:1px solid #EEF1F7;color:#7482A6}.line:first-of-type{border-top:0}.line b{color:#0E1B3D;font-weight:500}
+.line.tot{background:#F5F8FF;border-top:1px solid #C9D5F5;color:#0E1B3D;font-weight:600}.line.tot b{font-weight:700;font-size:15px}
+.ok{color:#17794F!important}.bad{color:#C4321F!important}.mut{color:#7482A6;font-weight:400}
+table{width:100%;border-collapse:collapse}th{font-weight:600;color:#7482A6;text-align:right;padding:7px 14px;border-bottom:1px solid #DCE5FB;text-transform:lowercase}th:first-child{text-align:left}th.on{color:#1F45C4}
+td{padding:7px 14px;border-top:1px solid #EEF1F7;text-align:right}td:first-child{text-align:left;color:#7482A6}td.on{background:#F5F8FF}tr.tot td{border-top:1px solid #C9D5F5;font-weight:700;font-size:15px}tr.tot td:first-child{color:#0E1B3D;font-size:13px}
+.note{padding:8px 14px;border-top:1px solid #DCE5FB;color:#7482A6}.note b{color:#17794F}
+.new{outline:2px solid #E0A100;outline-offset:2px}</style></head><body><div class="row"><div class="col"><p class="lab">1 · One number</p><p class="why">Profit sits next to Cost. Smallest.</p><div class="pane"><div class="card new"><div class="ch">Stock &amp; sales<span>Linnworks · 2 min ago</span></div><div class="big"><div><small>Warehouse</small><b>75</b></div><div><small>WFS</small><b>45</b></div><div><small>Cost</small><b>$200.00</b></div><div><small>Profit</small><b class="ok">$64.59</b><i>23.9%</i></div></div><div class="sold"><div><small>Sold 7 days</small><b>5</b></div><div><small>14 days</small><b>10</b></div><div><small>30 days</small><b>25</b></div></div></div></div></div><div class="col"><p class="lab">2 · Show the math</p><p class="why">A Profit box: price, minus fee, cost and shipping.</p><div class="pane"><div class="card"><div class="ch">Stock &amp; sales<span>Linnworks · 2 min ago</span></div><div class="big"><div><small>Warehouse</small><b>75</b></div><div><small>WFS</small><b>45</b></div><div><small>Cost</small><b>$200.00</b></div></div><div class="sold"><div><small>Sold 7 days</small><b>5</b></div><div><small>14 days</small><b>10</b></div><div><small>30 days</small><b>25</b></div></div></div><div class="card new"><div class="ch">Profit<span>during incentive</span></div>
+<div class="line"><span>During incentive price</span><b>$269.99</b></div>
+<div class="line"><span>Walmart fee · 2%</span><b>− $5.40</b></div>
+<div class="line"><span>Cost</span><b>− $200.00</b></div>
+<div class="line"><span>Shipping</span><b>− $0.00</b></div>
+<div class="line tot"><span>Profit per unit</span><b class="ok">$64.59 <span class="mut">· 23.9%</span></b></div></div></div></div><div class="col"><p class="lab">3 · Before vs during</p><p class="why">Both prices side by side, and what the incentive is worth.</p><div class="pane"><div class="card"><div class="ch">Stock &amp; sales<span>Linnworks · 2 min ago</span></div><div class="big"><div><small>Warehouse</small><b>75</b></div><div><small>WFS</small><b>45</b></div><div><small>Cost</small><b>$200.00</b></div></div><div class="sold"><div><small>Sold 7 days</small><b>5</b></div><div><small>14 days</small><b>10</b></div><div><small>30 days</small><b>25</b></div></div></div><div class="card new"><div class="ch">Profit<span>per unit</span></div>
+<table><tr><th></th><th>before</th><th class="on">during incentive</th></tr>
+<tr><td>Price</td><td>$275.99</td><td class="on">$269.99</td></tr>
+<tr><td>Walmart fee</td><td>6% · − $16.56</td><td class="on">2% · − $5.40</td></tr>
+<tr><td>Cost</td><td>− $200.00</td><td class="on">− $200.00</td></tr>
+<tr><td>Shipping</td><td>− $0.00</td><td class="on">− $0.00</td></tr>
+<tr class="tot"><td>Profit</td><td>$59.43</td><td class="on ok">$64.59</td></tr></table>
+<div class="note">The incentive makes you <b>$5.16 more</b> on each one. At 25 sold in 30 days that is about <b>$1,615</b> profit a month.</div></div></div></div></div></body></html>
