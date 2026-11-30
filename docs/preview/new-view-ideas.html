@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>New view ideas</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 22px 28px 30px; background: #5d6478; font: 12.5px/1.4 "Geist", system-ui, sans-serif; font-variant-numeric: tabular-nums; width: 1580px; color: #101936; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px 28px; }
+.grid > div { min-width: 0; } .c .body { overflow: hidden; }
+.lab { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 2px; }
+.why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 9px; }
+.app { height: 400px; overflow: hidden; display: flex; flex-direction: column; border-radius: 10px; }
+.bar { display: flex; align-items: center; gap: 14px; padding: 9px 14px; font-weight: 600; flex: none; }
+.bar .t { opacity: .7; font-weight: 500; } .bar .t.on { opacity: 1; } .sp { flex: 1; }
+.body { flex: 1; display: flex; min-height: 0; }
+.tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
+
+/* 1 · Night */
+.n { background: #0B1220; color: #E6ECFF; }
+.n .bar { background: #0F1A30; border-bottom: 1px solid #22314F; } .n .bar .t.on { color: #7FA6FF; }
+.n .list { width: 250px; border-right: 1px solid #22314F; } .n .li { padding: 9px 14px; border-bottom: 1px solid #18243D; display: flex; justify-content: space-between; align-items: center; }
+.n .li.sel { background: #16233F; box-shadow: inset 3px 0 0 #5B8CFF; } .n .li small { display: block; color: #8DA0C8; }
+.n .lose { color: #FF7B7B; } .n .win { color: #3DDC97; } .n .tag.lose { background: #3A1A22; } .n .tag.win { background: #10362B; }
+.n .pane { flex: 1; padding: 14px 16px; } .n h3 { margin: 0 0 10px; font-size: 16px; } .n .two { display: flex; gap: 14px; }
+.n .card { background: #111B2E; border: 1px solid #22314F; border-radius: 10px; flex: 1; } .n .ch { padding: 8px 12px; border-bottom: 1px solid #22314F; color: #8DA0C8; font-weight: 600; }
+.n .r { display: flex; justify-content: space-between; padding: 7px 12px; border-top: 1px solid #18243D; } .n .r:first-of-type { border-top: 0; } .n .r.me { background: #16233F; font-weight: 600; }
+.n .in { margin: 6px 12px; border: 1px solid #2B3D63; border-radius: 7px; padding: 6px 10px; display: flex; justify-content: space-between; color: #8DA0C8; } .n .in b { color: #E6ECFF; }
+.n .btn { margin: 10px 12px 12px; background: #5B8CFF; color: #06122B; text-align: center; padding: 8px; border-radius: 8px; font-weight: 700; }
+
+/* 2 · Compact grid */
+.c { background: #fff; border-radius: 4px; }
+.c .bar { background: #1F45C4; color: #fff; padding: 6px 12px; font-size: 12px; }
+.c table { width: 100%; border-collapse: collapse; font-size: 10.5px; } .c th { text-align: left; background: #EEF3FF; color: #1F45C4; padding: 4px 5px; border: 1px solid #C9D5F5; font-weight: 600; white-space: nowrap; }
+.c td { padding: 3px 5px; border: 1px solid #E3E8F2; white-space: nowrap; } .c td.num, .c th.num { text-align: right; } .c tr.sel td { background: #E4ECFF; }
+.c .lose { color: #C4321F; font-weight: 600; } .c .win { color: #17794F; font-weight: 600; } .c .ed { background: #FFFBEA; }
+
+/* 3 · Board */
+.b { background: #F4F6FB; }
+.b .bar { background: #fff; border-bottom: 1px solid #E3E8F2; } .b .bar .t.on { color: #2450D8; }
+.b .body { gap: 12px; padding: 12px; } .b .colm { flex: 1; background: #EBEEF6; border-radius: 10px; padding: 10px; min-width: 0; }
+.b .colm h4 { margin: 0 0 8px; font-size: 12.5px; display: flex; justify-content: space-between; } .b .colm h4 span { color: #6B7693; font-weight: 500; }
+.b .cardk { background: #fff; border-radius: 9px; padding: 9px 11px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(16,25,54,.08); border-left: 4px solid #C4321F; }
+.b .cardk.w { border-left-color: #17794F; } .b .cardk.o { border-left-color: #9AA3BA; } .b .cardk b { display: block; } .b .cardk small { color: #6B7693; } .b .cardk .gap { float: right; font-weight: 700; color: #C4321F; } .b .cardk.w .gap { color: #17794F; }
+.b .mini { margin-top: 6px; display: inline-block; font-size: 11px; font-weight: 700; color: #2450D8; background: #E9EFFF; border-radius: 6px; padding: 2px 8px; }
+
+/* 4 · Focus */
+.f { background: #fff; }
+.f .bar { background: #fff; border-bottom: 1px solid #E3E8F2; } .f .bar .t.on { color: #2450D8; }
+.f .body { align-items: center; justify-content: center; gap: 22px; background: #F4F6FB; }
+.f .nav { width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 1px solid #D5DCEA; text-align: center; line-height: 42px; font-size: 20px; color: #2450D8; flex: none; }
+.f .big { width: 560px; background: #fff; border: 1px solid #E3E8F2; border-radius: 16px; padding: 18px 22px; }
+.f .big small { color: #6B7693; } .f .big h3 { margin: 2px 0 2px; font-size: 22px; } .f .big .st { color: #C4321F; font-weight: 700; font-size: 15px; }
+.f .rows { margin: 12px 0; border-top: 1px solid #EEF1F7; } .f .rows div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #EEF1F7; font-size: 14px; } .f .rows .me { font-weight: 700; }
+.f .acts { display: flex; gap: 10px; } .f .acts div { flex: 1; text-align: center; padding: 11px; border-radius: 10px; font-weight: 700; font-size: 14px; border: 1px solid #D5DCEA; } .f .acts .p { background: #2450D8; border-color: #2450D8; color: #fff; }
+</style>
+</head>
+<body>
+<div class="grid">
+
+<div><p class="lab">1 · Night view</p><p class="why">Same layout, dark background. Easy on the eyes late at night.</p>
+<div class="app n"><div class="bar"><span>Walmart Listing Browser</span><span class="t">Incentive price list</span><span class="t on">Market</span><span class="t">Competitors</span><span class="sp"></span><span class="t">Scan now</span></div>
+<div class="body"><div class="list">
+<div class="li sel"><div>X236-128GB-GRAY-INTRL<small>Buy Box: Lifeline786</small></div><span class="tag lose lose">+$10.00</span></div>
+<div class="li"><div>X133-64GB-SILVER-1<small>Buy Box: HotDeals</small></div><span class="tag win win">Winning</span></div>
+<div class="li"><div>X135-64GB-GRAY-LTE<small>Buy Box: The Sahara Global</small></div><span class="tag lose lose">+$11.70</span></div>
+<div class="li"><div>S26-ULTRA-512GB-BLUE-1<small>Buy Box: HotDeals</small></div><span class="tag win win">Winning</span></div>
+<div class="li"><div>X210-64GB-GRAY-1<small>Buy Box: CellOne</small></div><span class="tag lose lose">+$2.10</span></div></div>
+<div class="pane"><h3>X236-128GB-GRAY-INTRL <span class="tag lose lose">Losing by $10.00</span></h3><div class="two">
+<div class="card"><div class="ch">Sellers</div><div class="r"><span>1 · Lifeline786</span><b>$259.99</b></div><div class="r me"><span>2 · HotDeals (you)</span><b>$269.99</b></div><div class="r"><span>3 · CellOne</span><b>$272.00</b></div></div>
+<div class="card" style="flex:.8"><div class="ch">Repricer</div><div class="in"><span>min</span><b>269.99</b></div><div class="in"><span>max</span><b>274.99</b></div><div class="btn">Push to Walmart</div></div></div></div></div></div></div>
+
+<div><p class="lab">2 · Grid view</p><p class="why">Everything in one tight table, like a spreadsheet. Way more SKUs on screen, edit min and max right in the row.</p>
+<div class="app c"><div class="bar"><span>WALMART LISTING BROWSER</span><span class="t">INCENTIVE PRICE LIST</span><span class="t on">MARKET</span><span class="t">COMPETITORS</span><span class="sp"></span><span class="t">SCAN NOW</span></div>
+<div class="body" style="display:block"><table>
+<tr><th>SKU</th><th>Status</th><th>Buy box seller</th><th class="num">Buy box</th><th class="num">You</th><th class="num">Gap</th><th class="num">Next seller</th><th>Strategy</th><th class="num">Min</th><th class="num">Max</th><th>Funded</th></tr>
+<tr class="sel"><td>X236-128GB-GRAY-INTRL</td><td class="lose">Losing</td><td>Lifeline786</td><td class="num">259.99</td><td class="num">269.99</td><td class="num lose">+10.00</td><td class="num">272.00</td><td>IMRAN BUY BOX 2</td><td class="num ed">269.99</td><td class="num ed">274.99</td><td></td></tr>
+<tr><td>X133-64GB-SILVER-1</td><td class="win">Winning</td><td>HotDeals</td><td class="num">139.99</td><td class="num">139.99</td><td class="num win">−2.01</td><td class="num">142.00</td><td>IMRAN BUY BOX 2</td><td class="num ed">134.99</td><td class="num ed">139.99</td><td>Yes</td></tr>
+<tr><td>X135-64GB-GRAY-LTE</td><td class="lose">Losing</td><td>The Sahara Global</td><td class="num">134.99</td><td class="num">146.69</td><td class="num lose">+11.70</td><td class="num">150.00</td><td>IMRAN BUY BOX 2</td><td class="num ed">146.69</td><td class="num ed">156.69</td><td></td></tr>
+<tr><td>S26-ULTRA-512GB-BLUE-1</td><td class="win">Winning</td><td>HotDeals</td><td class="num">1159.99</td><td class="num">1159.99</td><td class="num win">−70.00</td><td class="num">1229.99</td><td>IMRAN BUY BOX 2</td><td class="num ed">1076.00</td><td class="num ed">1159.99</td><td></td></tr>
+<tr><td>X210-64GB-GRAY-1</td><td class="lose">Losing</td><td>CellOne</td><td class="num">207.89</td><td class="num">209.99</td><td class="num lose">+2.10</td><td class="num">211.00</td><td>IMRAN BUY BOX 2</td><td class="num ed">209.99</td><td class="num ed">218.99</td><td>Yes</td></tr>
+<tr><td>X230-128GB-GRAY-GLOBAL</td><td class="win">Winning</td><td>HotDeals</td><td class="num">239.99</td><td class="num">239.99</td><td class="num win">−4.00</td><td class="num">243.99</td><td>IMRAN BUY BOX 2</td><td class="num ed">229.99</td><td class="num ed">239.99</td><td></td></tr>
+<tr><td>X230-256GB-GRAY-GLOBAL</td><td class="win">Winning</td><td>HotDeals</td><td class="num">349.99</td><td class="num">349.99</td><td class="num win">−9.01</td><td class="num">359.00</td><td>IMRAN BUY BOX 2</td><td class="num ed">339.99</td><td class="num ed">349.99</td><td></td></tr>
+<tr><td>X133-128GB-SILVER</td><td class="win">Winning</td><td>HotDeals</td><td class="num">219.99</td><td class="num">219.99</td><td class="num">only seller</td><td class="num">—</td><td>IMRAN BUY BOX 2</td><td class="num ed">209.99</td><td class="num ed">219.99</td><td></td></tr>
+<tr><td>A17-128GB-BLACK-US</td><td class="lose">Losing</td><td>OE USA</td><td class="num">181.50</td><td class="num">189.99</td><td class="num lose">+8.49</td><td class="num">192.00</td><td>IMRAN BUY BOX 2</td><td class="num ed">175.00</td><td class="num ed">189.99</td><td></td></tr>
+<tr><td>X400-128GB-GRAY</td><td class="win">Winning</td><td>HotDeals</td><td class="num">299.99</td><td class="num">299.99</td><td class="num win">−5.00</td><td class="num">304.99</td><td>IMRAN BUY BOX 2</td><td class="num ed">289.99</td><td class="num ed">299.99</td><td></td></tr>
+<tr><td>S25-256GB-NAVY-US</td><td class="lose">Losing</td><td>Gotham Cells</td><td class="num">648.00</td><td class="num">655.00</td><td class="num lose">+7.00</td><td class="num">659.99</td><td>IMRAN BUY BOX 2</td><td class="num ed">655.00</td><td class="num ed">679.99</td><td></td></tr>
+<tr><td>X135-128GB-SILVER-GLOBAL</td><td class="win">Winning</td><td>HotDeals</td><td class="num">239.99</td><td class="num">239.99</td><td class="num win">−1.00</td><td class="num">240.99</td><td>IMRAN BUY BOX 2</td><td class="num ed">229.99</td><td class="num ed">239.99</td><td></td></tr>
+</table></div></div></div>
+
+<div><p class="lab">3 · Board view</p><p class="why">Three columns: Losing, Winning, Out of stock. Each SKU is a card. Worst ones at the top.</p>
+<div class="app b"><div class="bar"><span>Walmart Listing Browser</span><span class="t">Incentive price list</span><span class="t on">Market</span><span class="t">Competitors</span><span class="sp"></span><span class="t">Scan now</span></div>
+<div class="body">
+<div class="colm"><h4>Losing <span>4</span></h4>
+<div class="cardk"><span class="gap">+$11.70</span><b>X135-64GB-GRAY-LTE</b><small>The Sahara Global at $134.99 · you $146.69</small><br><span class="mini">Match it</span></div>
+<div class="cardk"><span class="gap">+$10.00</span><b>X236-128GB-GRAY-INTRL</b><small>Lifeline786 at $259.99 · you $269.99</small><br><span class="mini">Match it</span></div>
+<div class="cardk"><span class="gap">+$8.49</span><b>A17-128GB-BLACK-US</b><small>OE USA at $181.50 · you $189.99</small><br><span class="mini">Match it</span></div></div>
+<div class="colm"><h4>Winning <span>7</span></h4>
+<div class="cardk w"><span class="gap">$70.00 room</span><b>S26-ULTRA-512GB-BLUE-1</b><small>You $1,159.99 · next $1,229.99</small><br><span class="mini">Raise</span></div>
+<div class="cardk w"><span class="gap">$9.01 room</span><b>X230-256GB-GRAY-GLOBAL</b><small>You $349.99 · next $359.00</small></div>
+<div class="cardk w"><span class="gap">$2.01 room</span><b>X133-64GB-SILVER-1</b><small>You $139.99 · next $142.00</small></div>
+<div class="cardk w"><b>X133-128GB-SILVER</b><small>You $219.99 · only seller</small></div></div>
+<div class="colm"><h4>Out of stock <span>2</span></h4>
+<div class="cardk o"><b>X133-64GB-GRAY-1</b><small>No price on the listing</small></div>
+<div class="cardk o"><b>OPEN-BOX-S26-256GB-VIOLET</b><small>No price on the listing</small></div></div>
+</div></div></div>
+
+<div><p class="lab">4 · Focus view</p><p class="why">One SKU at a time, big. Go through the losing ones with the arrows: fix, next, fix, next.</p>
+<div class="app f"><div class="bar"><span>Walmart Listing Browser</span><span class="t">Incentive price list</span><span class="t on">Market</span><span class="t">Competitors</span><span class="sp"></span><span class="t">Losing · 2 of 4</span></div>
+<div class="body"><div class="nav">‹</div>
+<div class="big"><small>item 19596571646 · read 4:01 AM</small><h3>X236-128GB-GRAY-INTRL</h3><div class="st">Losing by $10.00</div>
+<div class="rows"><div><span>1 · Lifeline786 · buy box</span><span>$259.99</span></div><div class="me"><span>2 · HotDeals · you</span><span>$269.99</span></div><div><span>Your min / max</span><span>$269.99 / $274.99</span></div></div>
+<div class="acts"><div>Skip</div><div>Match the buy box</div><div class="p">Push to Walmart</div></div></div>
+<div class="nav">›</div></div></div></div>
+
+</div>
+</body>
+</html>
