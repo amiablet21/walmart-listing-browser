@@ -882,14 +882,13 @@ function renderActivity() {
   const shown = act.filter((x) => actFilter === "all" || (actFilter === "push" && x.type === "push") || (actFilter === "scan" && x.type === "scan") || (actFilter === "problem" && actKind(x.result || "") === "l"));
   const f = (k, label) => `<button type="button" class="act-f${actFilter === k ? " on" : ""}" data-af="${k}">${label}</button>`;
   el.className = "m-act";
-  el.innerHTML = `<div class="act-card"><div class="m-ph act-h" id="actHead" title="Collapse the activity log (A)"><span class="act-t"><i class="act-chev">▾</i>Activity</span>${f("all", "All")}${f("push", "Pushes")}${f("scan", "Scans")}${f("problem", "Problems")}${live}<span class="r">${act.length ? `<button type="button" class="act-lk" id="actClear">Clear</button>` : ""}<span class="act-hint">Hide</span></span></div>
+  el.innerHTML = `<div class="act-card"><div class="m-ph act-h" id="actHead" title="Collapse the activity log (A)"><span class="act-t"><i class="act-chev">▾</i>Activity</span>${f("all", "All")}${f("push", "Pushes")}${f("scan", "Scans")}${f("problem", "Problems")}${live}<span class="r"><span class="act-hint">Hide</span></span></div>
     <div class="act-cols"><span></span><span>When</span><span>Type</span><span>SKU</span><span>What changed</span><span class="rs">Result</span></div>
     <div class="act-lines">${shown.length ? shown.map(line).join("") : `<div class="act-none">${act.length ? "Nothing of this kind yet." : "Nothing yet. Pushes, scans and imports will show up here."}</div>`}</div></div>`;
 }
 $("mActivity").addEventListener("click", (e) => {
   const f = e.target.closest("[data-af]");
   if (f) { actFilter = f.dataset.af; renderActivity(); return; }
-  if (e.target.id === "actClear") { if (confirm("Clear the activity log?")) { act = []; localStorage.setItem("activity", "[]"); renderActivity(); } return; }
   const ln = e.target.closest(".act-ln.go");
   if (ln) { // a push line jumps to its listing
     const k = ln.dataset.sku.toLowerCase();
