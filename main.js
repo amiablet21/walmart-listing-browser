@@ -1322,16 +1322,19 @@ async function compRead({ name, url } = {}) {
   let list = [...byId.values()];
   const mine = list.filter((x) => x.seller && compNorm(x.seller) === compNorm(name));
   if (mine.length >= 3) list = list.filter((x) => !x.seller || compNorm(x.seller) === compNorm(name));
+  // listings the store has none of are left out
+  const skipped = list.filter((x) => x.stock === false).length;
+  list = list.filter((x) => x.stock !== false);
   const items = list.map((x) => ({ itemId: x.itemId, title: x.title, price: x.price ?? null, ...(x.variantOf ? { variantOf: x.variantOf } : {}), ...(x.rating != null ? { rating: x.rating } : {}), ...(x.reviews != null ? { reviews: x.reviews } : {}) }));
-  try { fs.writeFileSync(path.join(app.getPath("userData"), "competitor-debug.json"), JSON.stringify({ app: app.getVersion(), at: new Date().toISOString(), platform: process.platform, name, url: start.href, robot, stopped, read: items.length, pages, first }, null, 1)); } catch { /* best effort */ }
+  try { fs.writeFileSync(path.join(app.getPath("userData"), "competitor-debug.json"), JSON.stringify({ app: app.getVersion(), at: new Date().toISOString(), platform: process.platform, name, url: start.href, robot, stopped, read: items.length, outOfStock: skipped, pages, first }, null, 1)); } catch { /* best effort */ }
   const d = compLoad();
   const key = name.toLowerCase();
   const had = d.sellers[key];
   // a read that found nothing (a robot check, a page the reader didn't understand) keeps the earlier list
-  d.sellers[key] = { name, url: start.href, heading, at: Date.now(), pages: n, stopped, robot,
+  d.sellers[key] = { name, url: start.href, heading, at: Date.now(), pages: n, stopped, robot, skipped,
     items: items.length || !had ? items : had.items, note: items.length ? "" : robot ? "robot" : "empty" };
   compSave(d);
-  return { ok: true, key, read: items.length, robot, stopped, pages: n, ...d };
+  return { ok: true, key, read: items.length, skipped, robot, stopped, pages: n, ...d };
 }
 
 // ---- buy box check: settings, screenshots, export ----------------------------

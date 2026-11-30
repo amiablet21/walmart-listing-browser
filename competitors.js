@@ -19,6 +19,12 @@ const cStars = (r) => { const n = Math.round(r); return "★".repeat(n) + `<i>${
 let compBusy = null;                                 // a store being read: { key, name, text, items }
 let cNote = "";                                      // why the last read came back empty, in words
 const cKey = (name) => String(name ?? "").trim().toLowerCase();
+// Shared listings: one list across every store read, by how many of them carry each listing
+const SHARED = "*shared";
+let shMin = Math.min(5, Math.max(2, Number(localStorage.getItem("compShMin")) || 2));  // carried by at least this many
+let shOff = new Set((() => { try { return JSON.parse(localStorage.getItem("compShOff") || "[]"); } catch { return []; } })()); // stores left out
+let shSort = "n", shSortUp = false, shPop = null;   // shPop: the open drop-down (min | stores)
+let compQueue = null;                               // "Read all stores" in progress: { left, stop }
 
 // Sellers met in your scans (with how often they are on your listings and how
 // often they beat you there), plus any added by link.
@@ -55,20 +61,107 @@ function myItemPrices() {
 function renderCompetitors() {
   if (!inComp()) return;
   const sellers = compSellers();
-  if (!sellers.some((s) => s.key === cSel)) cSel = sellers[0]?.key || "";
+  if (cSel !== SHARED && !sellers.some((s) => s.key === cSel)) cSel = sellers[0]?.key || "";
   const q = cSellerSearch.toLowerCase();
   const shown = sellers.filter((s) => !q || s.name.toLowerCase().includes(q));
   $("cCount").textContent = sellers.length ? `${shown.length} of ${sellers.length}` : "";
-  $("cList").innerHTML = shown.length ? shown.map((s) => {
+  const nStores = sharedStores().length;
+  const sharedRow = q ? "" : `<div class="c-row c-shared${cSel === SHARED ? " sel" : ""}" data-key="${SHARED}"><div class="m-li"><div class="g"><div class="t"><b>Shared listings</b></div>
+      <div class="s">${nStores ? `Across the ${nStores} store${nStores === 1 ? "" : "s"} you've read` : "Listings several sellers carry"}</div></div>
+      <div class="e">${nStores > 1 ? `<b>${sharedRows().all.length}</b><span class="c-sub">items</span>` : ""}</div></div></div>`;
+  $("cList").innerHTML = sharedRow + (shown.length ? shown.map((s) => {
     const n = s.read?.items?.length;
     return `<div class="c-row${s.key === cSel ? " sel" : ""}" data-key="${esc(s.key)}"><div class="m-li"><div class="g"><div class="t"><b>${esc(s.name)}</b></div>
       <div class="s">${s.on ? `On ${s.on} of your listings · beats you on ${s.beats}` : "Added by link"}</div></div>
       <div class="e">${compBusy?.key === s.key ? `<span class="m-reading"><span class="m-spin"></span></span>` : n ? `<b>${n}</b><span class="c-sub">items</span>` : `<span class="c-sub">not read</span>`}</div></div></div>`;
-  }).join("") : `<div class="c-empty">${sellers.length ? "No seller matches." : "No sellers yet. Run a scan on the Market tab, or add a seller by link below."}</div>`;
-  $("mLastScan").textContent = compBusy ? `Reading ${compBusy.name} · ${compBusy.text}${compBusy.items ? ` · ${compBusy.items} items` : ""}` : "";
+  }).join("") : `<div class="c-empty">${sellers.length ? "No seller matches." : "No sellers yet. Run a scan on the Market tab, or add a seller by link below."}</div>`);
+  $("mLastScan").textContent = compBusy ? `Reading ${compBusy.name} · ${compBusy.text}${compBusy.items ? ` · ${compBusy.items} items` : ""}${compQueue?.left ? ` · ${compQueue.left} more store${compQueue.left === 1 ? "" : "s"} after this` : ""}` : "";
   $("mLastScan").classList.remove("warn");
   $("cStopBtn").classList.toggle("hidden", !compBusy);
-  renderCompPanel(sellers.find((s) => s.key === cSel) || null);
+  if (cSel === SHARED) renderSharedPanel(); else renderCompPanel(sellers.find((s) => s.key === cSel) || null);
+}
+
+// ---- Shared listings ------------------------------------------------------------------------
+const sharedStores = () => Object.entries(comp.sellers).filter(([, v]) => v.items?.length).map(([k, v]) => ({ key: k, name: v.name, n: v.items.length })).sort((a, b) => a.name.localeCompare(b.name));
+function sharedRows() {
+  const mine = myItemPrices(), map = new Map();
+  let total = 0;
+  for (const st of sharedStores()) {
+    if (shOff.has(st.key)) continue;
+    for (const x of comp.sellers[st.key].items) {
+      const id = String(x.itemId);
+      const e = map.get(id) || { itemId: id, title: x.title, who: [], rating: null, reviews: null };
+      if (e.who.some((w) => w.key === st.key)) continue;
+      e.who.push({ key: st.key, name: st.name, price: x.price > 0 ? x.price : null });
+      if (e.rating == null && x.rating != null) e.rating = x.rating;
+      if (x.reviews != null) e.reviews = Math.max(e.reviews ?? 0, x.reviews);
+      if (!map.has(id)) { map.set(id, e); total++; }
+    }
+  }
+  const all = [...map.values()].filter((e) => e.who.length >= shMin).map((e) => {
+    const ps = e.who.map((w) => w.price).filter((p) => p > 0);
+    return { ...e, n: e.who.length, price: ps.length ? Math.min(...ps) : null, max: ps.length ? Math.max(...ps) : null, mine: mine.get(e.itemId) || null };
+  });
+  const f = cFind.toLowerCase();
+  const shown = all.filter((x) => (cFilter === "all" || (cFilter === "new") === !x.mine) && (!f || x.title.toLowerCase().includes(f) || x.itemId.includes(f)));
+  const v = (x) => { const n = x[shSort]; return n == null || !(n > 0) ? null : n; };
+  shown.sort((a, b) => { const x = v(a), y = v(b); const d = x == null ? (y == null ? 0 : 1) : y == null ? -1 : shSortUp ? x - y : y - x; return d || (b.reviews || 0) - (a.reviews || 0); });
+  return { all, shown, total };
+}
+function renderSharedPanel() {
+  const p = $("cPanel");
+  const stores = sharedStores();
+  const { all, shown, total } = sharedRows();
+  const nNew = all.filter((x) => !x.mine).length, nHave = all.length - nNew;
+  const picked = stores.filter((x) => !shOff.has(x.key)).length;
+  const idle = !compBusy && !mScan.running && !compQueue;
+  const tags = all.length ? `<span class="m-fund">${nNew} you don't carry</span><span class="m-st w">${nHave} you also sell</span>` : "";
+  const meta = stores.length ? `${stores.length} store${stores.length === 1 ? "" : "s"} read · ${total} listings · ${all.length} sold by ${shMin} or more` : "No store read yet";
+  const links = `<span class="d-links"><button type="button" class="d-lk" id="shReadAll" ${idle ? "" : "disabled"}>Read all stores</button>${all.length ? `<button type="button" class="d-lk" id="shExport">Export this list</button>` : ""}</span>`;
+  let body;
+  if (stores.length < 2) {
+    body = `<div class="m-card c-card"><div class="c-need"><b>Read at least two stores</b>
+      <p>This list shows the listings that more than one seller carries. Read a few stores first, one by one or all in a row.</p>
+      <button type="button" class="primary" id="shReadAllBig" ${idle ? "" : "disabled"}>Read all stores</button></div></div>`;
+  } else {
+    const f = (k, label, n) => `<button type="button" class="act-f${cFilter === k ? " on" : ""}" data-cf="${k}">${label}<i>${n}</i></button>`;
+    const th = (k, label, cls) => `<th class="${cls} c-sort${shSort === k ? " on" : ""}" data-cs="${k}" title="Click to sort">${label}${shSort === k ? (shSortUp ? " ▲" : " ▼") : ""}</th>`;
+    const box = (on) => `<span class="c-cb${on ? " on" : ""}">${on ? "✓" : ""}</span>`;
+    const ddMin = `<span class="c-ddw"><button type="button" class="c-dd" id="shMinBtn"><span>Sold by</span> ${shMin} or more ▾</button>${shPop === "min" ? `<div class="c-ddpop"><h5>Sold by at least</h5>${[2, 3, 4, 5].map((n) => `<button type="button" class="c-ddi${shMin === n ? " on" : ""}" data-shmin="${n}">${n} sellers</button>`).join("")}</div>` : ""}</span>`;
+    const ddSt = `<span class="c-ddw"><button type="button" class="c-dd" id="shStoresBtn"><span>Stores</span> ${picked} of ${stores.length} ▾</button>${shPop === "stores" ? `<div class="c-ddpop"><h5>Stores to compare</h5>${stores.map((x) => `<button type="button" class="c-ddi" data-shk="${esc(x.key)}">${box(!shOff.has(x.key))}${esc(x.name)}<i>${x.n}</i></button>`).join("")}<button type="button" class="c-ddi c-ddall" data-shall="1">Tick all</button></div>` : ""}</span>`;
+    const MAX = 400;
+    const range = (x) => x.price == null ? "—" : x.max > x.price + 0.005 ? `${fmt(x.price)} – ${fmt(x.max)}` : fmt(x.price);
+    body = `<div class="m-card c-card">
+      <div class="c-tabs">${f("new", "You don't carry", nNew)}${f("have", "You also sell", nHave)}${f("all", "All", all.length)}${ddMin}${ddSt}<input id="cFind" type="search" placeholder="Search title or item ID" value="${esc(cFind)}" aria-label="Search the shared listings" /></div>
+      <table class="d-sellers c-items c-sh"><thead><tr><th>Listing</th><th class="c-id">Item ID</th>${th("n", "Sellers", "c-who")}${th("price", "Their prices", "r c-pr")}${th("rating", "Rating", "c-rt")}${th("reviews", "Reviews", "c-rv")}<th class="c-tag"></th><th class="c-open"></th></tr></thead><tbody>
+      ${shown.slice(0, MAX).map((x) => `<tr><td class="c-title" title="${esc(x.title)}">${esc(x.title)}</td><td class="c-id">${esc(x.itemId)}</td>
+        <td class="c-who" title="${esc(x.who.map((w) => w.name + (w.price ? " " + fmt(w.price) : "")).join(" · "))}"><span class="c-n${x.n < 4 ? " lo" : ""}">${x.n}</span>${esc(x.who.map((w) => w.name).join(", "))}</td>
+        <td class="r c-pr"><b>${range(x)}</b></td>
+        <td class="c-rt">${x.rating > 0 ? `<b>${x.rating.toFixed(1)}</b> <span class="c-stars">★</span>` : `<span class="m-muted">—</span>`}</td>
+        <td class="c-rv">${x.reviews > 0 ? `<b>${x.reviews.toLocaleString("en-US")}</b>` : `<span class="m-muted">—</span>`}</td>
+        <td class="c-tag">${x.mine ? `<span class="m-st w" title="${esc(x.mine.sku || "")}">You sell${x.mine.price > 0 ? ` · ${fmt(x.mine.price)}` : ""}</span>` : `<span class="m-fund">You don't carry</span>`}</td>
+        <td class="c-open"><button type="button" class="d-lk" data-open="${esc(x.itemId)}">Open</button></td></tr>`).join("") || `<tr><td colspan="8" class="c-none">Nothing here. Try fewer sellers in “Sold by”, or tick more stores.</td></tr>`}
+      </tbody></table>${shown.length > MAX ? `<div class="c-more">Showing the first ${MAX} of ${shown.length}. Search to narrow it down, or export the whole list.</div>` : ""}</div>`;
+  }
+  const had = document.activeElement?.id === "cFind" ? document.activeElement.selectionStart : null;
+  p.innerHTML = `<div class="d-head"><div class="d-title"><h2>Shared listings</h2>${tags}</div><div class="d-sub"><span class="m-muted">${meta}</span>${links}</div></div>${body}`;
+  if (had != null) { const el = $("cFind"); if (el) { el.focus(); el.setSelectionRange(had, had); } }
+}
+// Every store with a known link, one after another (Walmart.com's own store is far too big).
+async function compReadAll() {
+  if (compBusy || mScan.running || compQueue) return;
+  const list = compSellers().filter((s) => s.url && s.key !== "walmart.com");
+  if (!list.length) { alert("No seller has a store link yet. Run a scan on the Market tab first, or add a seller by link."); return; }
+  if (!confirm(`Read ${list.length} store${list.length === 1 ? "" : "s"}, one after another? This can take a while. You can stop it any time.`)) return;
+  compQueue = { left: list.length, stop: false };
+  for (const s of list) {
+    if (compQueue.stop) break;
+    compQueue.left--;
+    const res = await compStart(s, s.url);
+    if (res?.robot || res?.stopped) break; // a robot check stops the rest too
+  }
+  compQueue = null;
+  renderCompetitors();
 }
 
 function compRows(s) {
@@ -90,7 +183,7 @@ function renderCompPanel(s) {
   const read = s.read;
   const tags = all.length ? `<span class="m-fund">${nNew} you don't carry</span><span class="m-st w">${nHave} you also sell</span>` : "";
   const meta = busy ? `<span class="m-reading"><span class="m-spin"></span>${esc(compBusy.text)}${compBusy.items ? ` · ${compBusy.items} items so far` : ""}</span>`
-    : read?.at ? `${all.length} item${all.length === 1 ? "" : "s"} · read ${esc(when(read.at))}${read.stopped ? " · stopped early" : ""}` : "Not read yet";
+    : read?.at ? `${all.length} item${all.length === 1 ? "" : "s"} · read ${esc(when(read.at))}${read.stopped ? " · stopped early" : ""}${read.skipped ? ` · ${read.skipped} out of stock left out` : ""}` : "Not read yet";
   const links = `<span class="d-links">${s.url ? `<button type="button" class="d-lk" id="cOpen">Open their store</button><button type="button" class="d-lk" id="cRead" ${compBusy || mScan.running ? "disabled" : ""}>${read?.at ? "Read again" : "Read their store"}</button>` : ""}${all.length ? `<button type="button" class="d-lk" id="cExport">Export this list</button>` : ""}${read?.at ? `<button type="button" class="d-lk" id="cDiag" title="Copy what the store's pages held (to send when the list looks wrong)">Diagnostics</button>` : ""}</span>`;
   let body;
   if (!s.url) {
@@ -127,7 +220,7 @@ function renderCompPanel(s) {
 }
 
 async function compStart(s, url) {
-  if (compBusy || mScan.running) return;
+  if (compBusy || mScan.running) return null;
   cNote = "";
   compBusy = { key: s.key, name: s.name, text: "Opening the store", items: 0 };
   renderCompetitors();
@@ -138,13 +231,14 @@ async function compStart(s, url) {
   actAdd({ type: "store", sku: s.name, text: !res?.ok ? `not read: ${res?.error || "unknown error"}` : res.robot ? "Walmart asked for a robot check" : `${res.read} items on ${res.pages} page${res.pages === 1 ? "" : "s"}${res.stopped ? " · stopped early" : ""}`,
     result: !res?.ok || res.robot || !res.read ? "PROBLEM" : "DONE" });
   renderCompetitors();
+  return res;
 }
 window.api.onCompProgress?.((p) => { if (compBusy) { compBusy.text = p.text; compBusy.items = p.items; if (inComp()) renderCompetitors(); } });
 
 // ---- wiring ---------------------------------------------------------------------------------
 $("cList").addEventListener("click", (e) => { const r = e.target.closest(".c-row"); if (!r) return; cSel = r.dataset.key; localStorage.setItem("compSel", cSel); cFind = ""; cNote = ""; renderCompetitors(); });
 $("cSearch").addEventListener("input", () => { cSellerSearch = $("cSearch").value.trim(); renderCompetitors(); });
-$("cStopBtn").addEventListener("click", () => { window.api.compStop(); if (compBusy) { compBusy.text = "Stopping…"; renderCompetitors(); } });
+$("cStopBtn").addEventListener("click", () => { if (compQueue) compQueue.stop = true; window.api.compStop(); if (compBusy) { compBusy.text = "Stopping…"; renderCompetitors(); } });
 $("cAddBtn").addEventListener("click", () => {
   const url = $("cAddUrl").value.trim(), name = $("cAddName").value.trim();
   if (!name) { $("cAddName").focus(); return; }
@@ -180,6 +274,31 @@ $("cPanel").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied"; setTimeout(() => { if ($("cDiag")) $("cDiag").textContent = "Diagnostics"; }, 1600); } catch { alert(text.slice(0, 3000)); }
   }
 });
+// Shared listings: its own clicks
+$("cPanel").addEventListener("click", async (e) => {
+  if (cSel !== SHARED) return;
+  const t = e.target, id = t.id || t.closest("button")?.id;
+  const cf = t.closest("[data-cf]"), cs = t.closest("[data-cs]"), open = t.closest("[data-open]"), mn = t.closest("[data-shmin]"), sk = t.closest("[data-shk]");
+  if (cf) cFilter = cf.dataset.cf;
+  else if (cs) { if (shSort === cs.dataset.cs) shSortUp = !shSortUp; else { shSort = cs.dataset.cs; shSortUp = false; } }
+  else if (open) { window.api.openExternal(open.dataset.open); return; }
+  else if (id === "shMinBtn") shPop = shPop === "min" ? null : "min";
+  else if (id === "shStoresBtn") shPop = shPop === "stores" ? null : "stores";
+  else if (mn) { shMin = Number(mn.dataset.shmin); localStorage.setItem("compShMin", String(shMin)); shPop = null; }
+  else if (sk) { const k = sk.dataset.shk; if (shOff.has(k)) shOff.delete(k); else shOff.add(k); localStorage.setItem("compShOff", JSON.stringify([...shOff])); }
+  else if (t.closest("[data-shall]")) { shOff.clear(); localStorage.setItem("compShOff", "[]"); }
+  else if (id === "shReadAll" || id === "shReadAllBig") { compReadAll(); return; }
+  else if (id === "shExport") {
+    const { shown } = sharedRows();
+    const res = await window.api.exportSheet({ head: ["Listing", "Item ID", "Sellers", "Sold By", "Lowest Price", "Highest Price", "Rating", "Reviews", "You Sell It", "Your SKU", "Your Price"], name: `shared-listings-${cFilter}`,
+      rows: shown.map((x) => [x.title, x.itemId, x.n, x.who.map((w) => w.name + (w.price ? " " + fmt(w.price) : "")).join("; "), x.price ?? "", x.max ?? "", x.rating ?? "", x.reviews ?? "", x.mine ? "Yes" : "No", x.mine?.sku || "", x.mine?.price > 0 ? x.mine.price : ""]),
+      widths: [70, 14, 9, 60, 12, 12, 8, 9, 10, 26, 12] });
+    finishExport(res, shown.length); return;
+  } else return;
+  renderCompetitors();
+});
+// a click anywhere else closes an open drop-down
+document.addEventListener("click", (e) => { if (shPop && !e.target.closest(".c-ddw")) { shPop = null; if (inComp()) renderCompetitors(); } });
 $("cPanel").addEventListener("input", (e) => { if (e.target.id === "cFind") { cFind = e.target.value; renderCompetitors(); } });
 [$("cPanel"), $("cSearch"), $("cAddUrl"), $("cAddName")].forEach((el) => el.addEventListener("keydown", (e) => {
   if (e.target.tagName !== "INPUT") return;
