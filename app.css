@@ -1683,3 +1683,5 @@ body.pane-mkt-narrow #market .d-col { display: contents; }
 body.pane-mkt-narrow #market .d-sell { order: 1; } body.pane-mkt-narrow #market .d-rp { order: 2; }
 body.pane-mkt-narrow #market .d-incbox { order: 5; } body.pane-mkt-narrow #market .d-amz { order: 6; }
 body.pane-mkt-narrow #market .m-notes { order: 7; } body.pane-mkt-narrow #market .m-store { order: 8; }
+/* the Walmart page's loading cover never shows over the Market scan */
+body.pane-mkt #loadingOverlay, body.pane-mkt #slotPlaceholder { display: none !important; }

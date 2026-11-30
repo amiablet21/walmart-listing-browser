@@ -17,7 +17,14 @@ const inMarket = () => appTab === "market";
 const baseDockListing = dockListing;
 dockListing = function () {
   if (appTab !== "sheet") { paneMarketOff(); window.api.hideListing(); return; }
-  if (mktPane()) { window.api.hideListing(); $("slotPlaceholder").style.display = "none"; paneMarketShow(); return; }
+  if (mktPane()) {
+    window.api.hideListing();
+    $("slotPlaceholder").style.display = "none";
+    // a Walmart page still loading never reports "done" once its pane is hidden: take its spinner down here
+    $("loadingOverlay").classList.add("hidden");
+    paneMarketShow();
+    return;
+  }
   paneMarketOff();
   baseDockListing();
 };
