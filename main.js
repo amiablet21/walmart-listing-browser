@@ -797,7 +797,7 @@ const OFFERS_SCRIPT = `(async () => {
   const panelText = () => { const r = panelRoot(); return r ? (r.innerText || "") : ""; };
   let why = null, panelOpen = false;
   if (/Robot or human/i.test(document.title)) return { list: [], why: "robot" };
-  if (/^\\/product\\/\\d+\\/sellers/.test(location.pathname)) {
+  if (/^\\/product\\/\\d+\\/sellers/.test(location.pathname) || /[?&]sellers=true/.test(location.search)) {
     // this address can show the listing with the sellers panel open over it:
     // read the panel then (the page behind it has "Sold by" lines of its own)
     // (the panel fills in after the page: give it a few seconds to appear and settle)
@@ -909,12 +909,13 @@ async function readOffers(v, deep = false, check = false, click = false) {
 // couldn't be read. Loads in the hidden worker, which is then left on that
 // page (__onSellers) so the next read of the item reloads the listing.
 const sellersUrl = (itemId) => `https://www.walmart.com/product/${encodeURIComponent(itemId)}/sellers`;
-async function readSellersPage(w, itemId) {
+// `keep`: a buy box check, which photographs the sellers panel afterwards, so it must stay open.
+async function readSellersPage(w, itemId, keep = false) {
   w.__onSellers = itemId;
   await loadAndWait(w, sellersUrl(itemId));
   let r = { list: [], why: "sellers-page" };
   for (let i = 0; i < 6 && w.__item === itemId; i++) { // offers can render after the load event
-    const got = await readOffers(w, true);
+    const got = await readOffers(w, true, keep);
     if (got.list.length) { r = got; break; }
     await wait(1000);
   }
@@ -956,11 +957,11 @@ function saveSnapshot(itemId, snap) {
 // says it has more sellers (or whose sellers link goes to another page), read
 // Walmart's all-sellers page instead. When that fails too, both pages are
 // saved as a snapshot (`snapshot` is its path).
-async function sellersPageFallback(w, itemId, r) {
+async function sellersPageFallback(w, itemId, r, keep = false) {
   if (r.list.length || w.__item !== itemId) return r;
   if (r.why !== "link-page" && !(w.__lastPrice?.others > 0)) return r;
   const listing = await pageSnapshot(w);
-  const page = await readSellersPage(w, itemId);
+  const page = await readSellersPage(w, itemId, keep);
   if (page.list.length) return page;
   const snapshot = saveSnapshot(itemId, { listingRead: r.why, sellersPageRead: page.why, listing, sellersPage: await pageSnapshot(w) });
   const why = page.why === "robot" ? "robot" : r.why === "no-link" || r.why === "link-page" ? "sellers-page" : r.why;
@@ -1165,15 +1166,15 @@ async function marketReadWalmart(itemId, opts = {}) {
   if (w.__item !== itemId) return null;
   if (!r.list.length && r.why !== "no-link" && r.why !== "link-page") { await wait(2500); if (w.__item !== itemId) return null; r = await readOffers(w, deep, check); }
   if (w.__item !== itemId) return null;
-  r = await sellersPageFallback(w, itemId, r);
+  r = await sellersPageFallback(w, itemId, r, check);
   if (w.__item !== itemId) return null;
   // A check doesn't take the listing's word that there is one seller: its
   // count of other offers can be zero while Walmart's all-sellers address
   // lists more (your own offer among them). Look there before settling.
   if (check && r.list.length <= 1 && w.__onSellers !== itemId) {
-    const page = await readSellersPage(w, itemId);
+    const page = await readSellersPage(w, itemId, true);
     if (w.__item !== itemId) return null;
-    if (page.list.length > r.list.length) r = { ...page, panel: false };
+    if (page.list.length > r.list.length) r = page;
   }
   // Still no sellers panel on a listing that has other sellers: click the
   // "Compare all sellers" link itself, as a person would. (Loading the
