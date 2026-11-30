@@ -8,7 +8,8 @@
 @font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
 * { box-sizing: border-box; }
 body { margin: 0; padding: 22px 28px 30px; background: #5d6478; font: 12.5px/1.4 "Geist", system-ui, sans-serif; font-variant-numeric: tabular-nums; width: 1580px; color: #101936; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 28px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px 28px; }
+.grid > div { min-width: 0; } .c .body { overflow: hidden; }
 .lab { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 2px; }
 .why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 9px; }
 .app { height: 400px; overflow: hidden; display: flex; flex-direction: column; border-radius: 10px; }
@@ -32,8 +33,8 @@ body { margin: 0; padding: 22px 28px 30px; background: #5d6478; font: 12.5px/1.4
 /* 2 · Compact grid */
 .c { background: #fff; border-radius: 4px; }
 .c .bar { background: #1F45C4; color: #fff; padding: 6px 12px; font-size: 12px; }
-.c table { width: 100%; border-collapse: collapse; font-size: 11.5px; } .c th { text-align: left; background: #EEF3FF; color: #1F45C4; padding: 4px 8px; border: 1px solid #C9D5F5; font-weight: 600; white-space: nowrap; }
-.c td { padding: 3px 8px; border: 1px solid #E3E8F2; white-space: nowrap; } .c td.num, .c th.num { text-align: right; } .c tr.sel td { background: #E4ECFF; }
+.c table { width: 100%; border-collapse: collapse; font-size: 10.5px; } .c th { text-align: left; background: #EEF3FF; color: #1F45C4; padding: 4px 5px; border: 1px solid #C9D5F5; font-weight: 600; white-space: nowrap; }
+.c td { padding: 3px 5px; border: 1px solid #E3E8F2; white-space: nowrap; } .c td.num, .c th.num { text-align: right; } .c tr.sel td { background: #E4ECFF; }
 .c .lose { color: #C4321F; font-weight: 600; } .c .win { color: #17794F; font-weight: 600; } .c .ed { background: #FFFBEA; }
 
 /* 3 · Board */
