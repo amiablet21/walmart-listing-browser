@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Header buttons options</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 26px 32px 30px; background: #5d6478; font: 13.5px/1.45 "Geist", system-ui, sans-serif; color: #101936; width: 1380px; }
+.lab { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 2px; }
+.why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 10px; }
+.win { background: #F4F6FB; border-radius: 12px; margin-bottom: 26px; overflow: visible; position: relative; }
+.top { display: flex; align-items: center; gap: 8px; padding: 0 20px; height: 58px; background: #fff; border-bottom: 1px solid #E3E8F2; border-radius: 12px 12px 0 0; }
+.rest { height: 34px; }
+.top > * { white-space: nowrap; flex: none; } .top > .sp { flex: 1 1 auto; }
+.logo { width: 30px; height: 30px; border-radius: 9px; background: #4C5B9E; }
+b.app { font-size: 14px; margin: 0 6px 0 4px; }
+.tab { padding: 7px 12px; border-radius: 8px; font-weight: 600; color: #6B7693; } .tab.on { background: #E9EFFF; color: #2450D8; }
+.sp { flex: 1 1 auto; }
+.mut { color: #6B7693; font-size: 12.5px; }
+.btn { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; border-radius: 9px; padding: 8px 14px; border: 1px solid #D5DCEA; background: #fff; white-space: nowrap; }
+.btn.stop { background: #B4321F; border-color: #B4321F; color: #fff; } .btn.p { background: #2450D8; border-color: #2450D8; color: #fff; }
+.ic { width: 36px; height: 36px; padding: 0; justify-content: center; color: #47527A; }
+.lk { color: #2450D8; font-weight: 600; font-size: 13px; padding: 0 12px; border-left: 1px solid #D5DCEA; } .lk:first-of-type { border-left: 0; }
+.seg { display: inline-flex; border: 1px solid #D5DCEA; border-radius: 9px; overflow: hidden; font-weight: 600; font-size: 12.5px; } .seg span { padding: 7px 11px; color: #6B7693; background: #fff; } .seg .on { background: #E9EFFF; color: #2450D8; }
+.pop { position: absolute; right: 150px; top: 52px; width: 200px; background: #fff; border: 1px solid #E3E8F2; border-radius: 10px; box-shadow: 0 10px 30px rgba(16, 25, 54, .16); padding: 6px; z-index: 2; }
+.pop div { padding: 7px 10px; border-radius: 7px; font-weight: 500; } .pop div.h { background: #F0F4FF; } .pop hr { border: 0; border-top: 1px solid #EEF1F7; margin: 5px 0; }
+.prog { flex: 0 0 110px !important; width: 110px; height: 6px; border-radius: 6px; background: #E9EDF5; overflow: hidden; } .prog i { display: block; width: 21%; height: 100%; background: #2450D8; }
+svg { flex: none; }
+</style>
+</head>
+<body>
+
+<p class="lab">1 · Quiet links and one button</p>
+<p class="why">Matches the links under the SKU. Only the scan button stays a button, so it's the one thing that stands out.</p>
+<div class="win"><div class="top"><span class="logo"></span><b class="app">Walmart Listing Browser</b><span class="tab">Incentive price list</span><span class="tab on">Market</span><span class="sp"></span>
+  <span class="mut">Reading 41 of 197 · 43 min left</span><span style="width:8px"></span>
+  <span class="lk">Terminal view</span><span class="lk">Export</span><span class="lk">Import settings</span><span class="lk" style="padding-right:16px">Scan settings</span><span class="btn stop">Stop scan</span></div><div class="rest"></div></div>
+
+<p class="lab">2 · One menu</p>
+<p class="why">Everything except scanning goes into a single Menu button. The header stays almost empty.</p>
+<div class="win" style="margin-bottom:150px"><div class="top"><span class="logo"></span><b class="app">Walmart Listing Browser</b><span class="tab">Incentive price list</span><span class="tab on">Market</span><span class="sp"></span>
+  <span class="mut">Reading 41 of 197 · 43 min left</span><span class="btn">Menu ▾</span><span class="btn stop">Stop scan</span></div>
+  <div class="pop"><div class="h">Export all · 225</div><div>Import settings</div><div>Scan settings</div><hr><div>Terminal view</div></div><div class="rest"></div></div>
+
+<p class="lab">3 · Icons</p>
+<p class="why">Small icon buttons with the name on hover: export, import, settings. The view switch becomes a two-part toggle.</p>
+<div class="win"><div class="top"><span class="logo"></span><b class="app">Walmart Listing Browser</b><span class="tab">Incentive price list</span><span class="tab on">Market</span><span class="sp"></span>
+  <span class="mut">Reading 41 of 197 · 43 min left</span>
+  <span class="seg"><span class="on">Regular</span><span>Terminal</span></span>
+  <span class="btn ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3"/><path d="M8 7l4-4 4 4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span>
+  <span class="btn ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span>
+  <span class="btn ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="8" cy="12" r="2"/><path d="M4 18h10"/><path d="M18 18h2"/><circle cx="16" cy="18" r="2"/></svg></span>
+  <span class="btn stop">Stop scan</span></div><div class="rest"></div></div>
+
+<p class="lab">4 · Scan on the left, the rest on the right</p>
+<p class="why">The scan button moves next to the tabs with its progress beside it. The other three become quiet links on the far right, and the view switch is a toggle.</p>
+<div class="win"><div class="top"><span class="logo"></span><b class="app">Walmart Listing Browser</b><span class="tab">Incentive price list</span><span class="tab on">Market</span>
+  <span style="width:10px"></span><span class="btn stop">Stop scan</span><span class="prog"><i></i></span><span class="mut">41 of 197 · 43 min left</span><span class="sp"></span>
+  <span class="lk">Export</span><span class="lk">Import settings</span><span class="lk" style="padding-right:14px">Scan settings</span><span class="seg"><span class="on">Regular</span><span>Terminal</span></span></div><div class="rest"></div></div>
+
+</body>
+</html>
