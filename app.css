@@ -1472,3 +1472,27 @@ body.term #sheet .sku-row.sel td.neg { color: #C2321F; }
 body.term #sheet .sku-row.sel td.sku .b { background: #1F45C4; color: #fff; }
 body.term #sheet .sku-row.sel td.sku .b.us { background: #12804F; }
 body.term #sheet .sku-row.sel td.active-cell, body.term #sheet td.active-cell { outline: 2px solid #1F45C4; outline-offset: -2px; background: #fff; }
+
+/* the screenshot pop-up, in the app's blue and white (regular view) */
+.modal.shot-card { background: #fff; border: 1px solid #E3E8F2; border-radius: 14px; box-shadow: 0 18px 50px rgba(16, 25, 54, .28); }
+.shot-head { padding: 12px 12px 12px 16px; gap: 4px; border-bottom: 1px solid #E3E8F2; background: #fff; }
+.shot-text b { font-size: 13.5px; color: #101936; }
+.shot-text span { font-size: 12px; color: #6B7693; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot-card button.set-mini { padding: 0 8px; min-height: 0; border: 0; border-radius: 0; background: none; font-size: 12.5px; font-weight: 600; color: #2450D8; white-space: nowrap; }
+.shot-card button.set-mini:hover { background: none; text-decoration: underline; }
+.shot-card button.set-mini + button.set-mini { border-left: 1px solid #D5DCEA; }
+.shot-card button.shot-x { color: #6B7693; border-radius: 8px; margin-left: 4px; }
+.shot-card button.shot-x:hover { background: #F0F4FF; color: #101936; }
+.shot-body { background: #F4F6FB; }
+.shot-body img { border-radius: 8px; box-shadow: 0 1px 4px rgba(16, 25, 54, .12); }
+/* …and in the terminal view */
+body.term .modal.shot-card { border: 1px solid #1F45C4; border-radius: 0; }
+body.term .shot-head { background: #1F45C4; border-bottom: 0; padding: 8px 8px 8px 14px; }
+body.term .shot-text b { color: #fff; font-family: "Geist", system-ui, sans-serif; font-weight: 600; }
+body.term .shot-text span { color: #C9D6FF; }
+body.term .shot-card button.set-mini { color: #fff; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; text-transform: lowercase; }
+body.term .shot-card button.set-mini + button.set-mini { border-left-color: rgba(255, 255, 255, .4); }
+body.term .shot-card button.shot-x { color: #fff; border-radius: 0; }
+body.term .shot-card button.shot-x:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+body.term .shot-body { background: #EEF3FF; }
+body.term .shot-body img { border-radius: 0; box-shadow: none; border: 1px solid #C9D6FF; }

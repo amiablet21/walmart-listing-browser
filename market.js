@@ -25,7 +25,20 @@ render = function () {
   if (inMarket()) renderMarket();
 };
 
+let tabSwap = 0;
 function setTab(t) {
+  const next = ["market", "repricer"].includes(t) ? t : "sheet";
+  if (next !== "sheet" && appTab === "sheet" && document.body.classList.contains("pane-shown-once")) {
+    // hide the native Walmart page first, draw the new tab a frame later
+    const my = ++tabSwap;
+    window.api.hideListing();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (my === tabSwap) setTabNow(next); }));
+    return;
+  }
+  tabSwap++;
+  setTabNow(next);
+}
+function setTabNow(t) {
   appTab = ["market", "repricer"].includes(t) ? t : "sheet";
   localStorage.setItem("appTab", appTab);
   document.body.classList.toggle("market-mode", inMarket());
@@ -40,8 +53,10 @@ function setTab(t) {
     if (typeof renderRepricerTab === "function") renderRepricerTab(); // (its script loads after this one)
   } else {
     hideAmazonPage();
-    dockListing();
+    document.body.classList.add("pane-shown-once");
     render();
+    // the sheet is drawn first; the Walmart page comes back over its own pane a frame later
+    requestAnimationFrame(() => { if (appTab === "sheet") dockListing(); });
   }
 }
 document.querySelectorAll(".app-tabs .app-tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -243,7 +258,15 @@ function markNotInCatalog(sku, at) {
 }
 const apiOf = (it) => (apiReady() ? it?.buyBox?.api || null : null);
 
+// Within one render of the Market tab a row's facts are worked out once.
+let factsMemo = null;
 function rowFacts(i) {
+  if (!factsMemo) return rowFactsNow(i);
+  let f = factsMemo.get(i);
+  if (!f) { f = rowFactsNow(i); factsMemo.set(i, f); }
+  return f;
+}
+function rowFactsNow(i) {
   const it = items[i];
   // our price: the sheet's During Incentive, or the repricer list's price for a row that has none
   const rpRow = rpOf(it);
@@ -329,6 +352,10 @@ function rowMatches(i) {
 // ---- rendering: the table ---------------------------------------------------------
 function renderMarket() {
   if (!inMarket()) return;
+  factsMemo = new Map();
+  try { renderMarketNow(); } finally { factsMemo = null; }
+}
+function renderMarketNow() {
   const tb = $("mTbody");
   tb.innerHTML = "";
   const rows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
