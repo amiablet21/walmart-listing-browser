@@ -1451,3 +1451,16 @@ body.term #market .m-pop button { font-weight: 400; color: #0E1B3D; }
 body.term #market .m-pop button:hover { background: #EEF3FF; color: #1F45C4; }
 body.term #market .d-sellers tbody tr:hover td { background: #F5F8FF; }
 body.term #market .m-pop-h { color: #7482A6; }
+
+/* the update pop-up, in the app's blue and white */
+.update-pop { width: 300px; padding: 14px 16px; background: #fff; color: #101936; border: 1px solid #E3E8F2; border-radius: 12px; box-shadow: 0 12px 32px rgba(16, 25, 54, .18); }
+.update-msg { font-size: 13px; line-height: 1.5; color: #101936; }
+.update-actions { margin-top: 12px; gap: 8px; }
+.update-actions button { font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 7px 14px; border-radius: 8px; border: 1px solid #D5DCEA; background: #fff; color: #101936; }
+.update-actions button:hover { background: #F0F4FF; }
+.update-actions button.primary, .update-actions button:first-child:not(:only-child) { background: #2450D8; border-color: #2450D8; color: #fff; }
+.update-actions button.primary:hover, .update-actions button:first-child:not(:only-child):hover { background: #1C41B8; }
+body.term .update-pop { border: 1px solid #1F45C4; border-radius: 0; box-shadow: 0 8px 24px rgba(14, 27, 61, .22); padding: 10px 12px; color: #0E1B3D; }
+body.term .update-actions button { border-radius: 0; border-color: #C9D6FF; padding: 4px 12px; text-transform: uppercase; letter-spacing: .02em; color: #0E1B3D; }
+body.term .update-actions button:hover { background: #EEF3FF; }
+body.term .update-actions button.primary, body.term .update-actions button:first-child:not(:only-child) { background: #1F45C4; border-color: #1F45C4; color: #fff; }
