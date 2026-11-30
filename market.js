@@ -720,15 +720,17 @@ function saveQuiet() { window.api.saveItems(items); }
 let termView = localStorage.getItem("viewMode") === "terminal";
 function applyView() {
   document.body.classList.toggle("term", termView);
-  $("mViewBtn").textContent = termView ? "Regular view" : "Terminal view";
+  $("mViewBtn").textContent = $("sViewBtn").textContent = termView ? "Regular view" : "Terminal view";
 }
 function toggleView() {
   termView = !termView;
   localStorage.setItem("viewMode", termView ? "terminal" : "regular");
   applyView();
   if (amazonPageShown) window.api.showAmazon(null, amazonBounds());
+  if (appTab === "sheet") dockListing(); // the pane's bar changes height between the two looks
 }
 $("mViewBtn").addEventListener("click", toggleView);
+$("sViewBtn").addEventListener("click", toggleView);
 // The header's Menu: export, import, scan settings and the view switch.
 const menuShow = (on) => { $("mMenu").classList.toggle("hidden", !on); $("mMenuBtn").setAttribute("aria-expanded", on ? "true" : "false"); };
 $("mMenuBtn").addEventListener("click", (e) => { e.stopPropagation(); menuShow($("mMenu").classList.contains("hidden")); });
