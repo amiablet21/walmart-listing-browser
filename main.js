@@ -712,7 +712,11 @@ const OFFERS_SCRIPT = `(async () => {
       if (!o || typeof o !== "object" || d > 14 || seen.has(o)) return; seen.add(o);
       if (Array.isArray(o)) {
         // an offers list: two or more entries that each name a seller
-        if (o.length > 1 && o.every(nameOf)) {
+        // …of this one item: a list whose entries are different products (the
+        // "similar items" row on an out-of-stock listing, each naming its seller) is not one
+        const product = (e) => e.usItemId ?? e.itemId ?? e.productId ?? e.canonicalUrl ?? e.name ?? e.productName ?? null;
+        const products = new Set(o.map(product).filter((x) => x != null).map(String));
+        if (o.length > 1 && o.every(nameOf) && products.size <= 1) {
           for (const e of o) { const n = nameOf(e), p = priceOf(e); if (n && ok(p)) found.push({ seller: String(n).trim(), price: p, shipping: shipOf(e), shipNote: null }); }
         }
         for (const e of o) walk(e, d + 1); return;
