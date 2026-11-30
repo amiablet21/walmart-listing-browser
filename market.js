@@ -48,12 +48,6 @@ document.querySelectorAll(".app-tabs .app-tab").forEach((b) => b.addEventListene
 
 // ---- state -------------------------------------------------------------------
 let mSelected = -1;      // index into items
-// groups folded in the Market list (its own folds, apart from the sheet's)
-let mFoldSecs = new Set(), mFoldMods = new Set();
-try { mFoldSecs = new Set(JSON.parse(localStorage.getItem("mFoldSecs") || "[]")); mFoldMods = new Set(JSON.parse(localStorage.getItem("mFoldMods") || "[]")); } catch { /* none folded */ }
-function saveMFolds() { localStorage.setItem("mFoldSecs", JSON.stringify([...mFoldSecs])); localStorage.setItem("mFoldMods", JSON.stringify([...mFoldMods])); }
-// a listing inside a folded group: unfold it (a jump from the activity log, a search hit)
-function mUnfold(i) { const k = classify(items[i]?.sku); if (mFoldSecs.delete(k.secName) | mFoldMods.delete(k.secName + "|" + k.model)) saveMFolds(); }
 let mFilter = "all";      // all | lost | won | oos | missed (the chips beside the search box)
 let mSearch = "";
 let mEditing = null;      // { i, k } — Amazon listing whose price is being typed
@@ -354,24 +348,7 @@ function renderMarket() {
     if (lw && all.length > 1) ordered.push({ parent: true, lw, members, all });
     for (const i of members) ordered.push({ i, grouped: !!(lw && all.length > 1) });
   }
-  // The same groups as the Incentive price list (Tablets › Tab A11 …), with how
-  // many of the rows shown each holds. A click folds a group; folds are kept.
-  const secN = new Map(), modN = new Map();
-  for (const i of rows) { const k = classify(items[i].sku); secN.set(k.secName, (secN.get(k.secName) || 0) + 1); modN.set(k.secName + "|" + k.model, (modN.get(k.secName + "|" + k.model) || 0) + 1); }
-  const heading = (cls, label, n, set, key) => {
-    const tr = document.createElement("tr");
-    tr.className = "m-gh " + cls + (set.has(key) ? " folded" : "");
-    tr.innerHTML = `<td><div class="m-gh-in"><i>${set.has(key) ? "▸" : "▾"}</i><b>${esc(label)}</b><span>${n}</span></div></td>`;
-    tr.addEventListener("click", () => { if (set.has(key)) set.delete(key); else set.add(key); saveMFolds(); renderMarket(); });
-    tb.appendChild(tr);
-  };
-  let lastSec = null, lastMod = null;
   for (const g of ordered) {
-    const gk = classify(items[g.parent ? g.members[0] : g.i].sku), modKey = gk.secName + "|" + gk.model;
-    if (gk.secName !== lastSec) { heading("sec", gk.secName, secN.get(gk.secName) || 0, mFoldSecs, gk.secName); lastSec = gk.secName; lastMod = null; }
-    if (mFoldSecs.has(gk.secName)) continue;
-    if (modKey !== lastMod) { heading("mod", gk.model, modN.get(modKey) || 0, mFoldMods, modKey); lastMod = modKey; }
-    if (mFoldMods.has(modKey)) continue;
     if (g.parent) {
       const facts = g.all.map(rowFacts);
       const you = facts.filter((x) => x.mine).length, lost = facts.filter((x) => x.lost).length;
@@ -392,7 +369,6 @@ function renderMarket() {
     const f = rowFacts(i);
     const tr = document.createElement("tr");
     tr.className = "m-row edge-" + f.edge + (i === mSelected ? " sel" : "") + (g.grouped ? " m-child" : "");
-    tr.dataset.i = String(i);
     const reading = mScan.running && mScan.current && mScan.currentId === idOf(f.it);
     // one list item: SKU (+ Funded badge) and who holds the buy box on the left, the status and the gap on the right
     let st = "", sub, val = "";
@@ -821,7 +797,7 @@ $("mActivity").addEventListener("click", (e) => {
   if (ln) { // a push line jumps to its listing
     const k = ln.dataset.sku.toLowerCase();
     const i = items.findIndex((it) => String(it.sku ?? "").trim().toLowerCase() === k && idOf(it));
-    if (i >= 0) { mFilter = "all"; mSearch = ""; $("mSearch").value = ""; mSelected = i; mEditing = null; mUnfold(i); renderMarket(); document.querySelector(`#mTbody tr.m-row[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" }); }
+    if (i >= 0) { mFilter = "all"; mSearch = ""; $("mSearch").value = ""; mSelected = i; mEditing = null; renderMarket(); }
     return;
   }
   if (e.target.closest("#actHead")) actToggle();
@@ -1704,10 +1680,11 @@ window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
-    const rows = [...document.querySelectorAll("#mTbody tr.m-row[data-i]")].map((r) => Number(r.dataset.i));
+    const shown = [...document.querySelectorAll("#mTbody .m-row")];
+    const rows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
     const at = rows.indexOf(mSelected);
     const ni = Math.min(rows.length - 1, Math.max(0, at + (e.key === "ArrowDown" ? 1 : -1)));
-    if (rows[ni] != null) { mSelected = rows[ni]; mEditing = null; renderMarket(); document.querySelector(`#mTbody tr.m-row[data-i="${rows[ni]}"]`)?.scrollIntoView({ block: "nearest" }); }
+    if (rows[ni] != null) { mSelected = rows[ni]; mEditing = null; renderMarket(); shown[ni]?.scrollIntoView({ block: "nearest" }); }
   }
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (!document.querySelector(".modal-overlay:not(.hidden)") && !e.repeat) {
