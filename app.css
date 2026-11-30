@@ -1464,3 +1464,11 @@ body.term .update-pop { border: 1px solid #1F45C4; border-radius: 0; box-shadow:
 body.term .update-actions button { border-radius: 0; border-color: #C9D6FF; padding: 4px 12px; text-transform: uppercase; letter-spacing: .02em; color: #0E1B3D; }
 body.term .update-actions button:hover { background: #EEF3FF; }
 body.term .update-actions button.primary, body.term .update-actions button:first-child:not(:only-child) { background: #1F45C4; border-color: #1F45C4; color: #fff; }
+
+/* the sheet's selected row in terminal view: a light band, not a solid blue bar */
+body.term #sheet .sku-row.sel td, body.term #sheet .sku-row.sel td.sku { background: #E4ECFF; color: #0E1B3D; }
+body.term #sheet .sku-row.sel td.rn { background: #1F45C4; color: #fff; border-right-color: #1F45C4; }
+body.term #sheet .sku-row.sel td.neg { color: #C2321F; }
+body.term #sheet .sku-row.sel td.sku .b { background: #1F45C4; color: #fff; }
+body.term #sheet .sku-row.sel td.sku .b.us { background: #12804F; }
+body.term #sheet .sku-row.sel td.active-cell, body.term #sheet td.active-cell { outline: 2px solid #1F45C4; outline-offset: -2px; background: #fff; }
