@@ -729,6 +729,11 @@ function toggleView() {
   if (amazonPageShown) window.api.showAmazon(null, amazonBounds());
 }
 $("mViewBtn").addEventListener("click", toggleView);
+// The header's Menu: export, import, scan settings and the view switch.
+const menuShow = (on) => { $("mMenu").classList.toggle("hidden", !on); $("mMenuBtn").setAttribute("aria-expanded", on ? "true" : "false"); };
+$("mMenuBtn").addEventListener("click", (e) => { e.stopPropagation(); menuShow($("mMenu").classList.contains("hidden")); });
+document.addEventListener("click", (e) => { if (!e.target.closest("#mMenu") || e.target.closest("#mMenu button")) menuShow(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") menuShow(false); }, true);
 applyView();
 
 // ---- activity log ---------------------------------------------------------------------

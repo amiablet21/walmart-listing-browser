@@ -1300,3 +1300,15 @@ body.term #market .d-sub { margin-top: 3px; padding-top: 0; border-top: 0; gap: 
 body.term #market .d-links { margin-left: 0; }
 body.term #market #mPanel .d-links button.d-lk { padding: 0; margin: 0 4px; border: 0; font-weight: 400; color: #1F45C4; text-decoration: underline; text-transform: lowercase; line-height: inherit; }
 body.term #market #mPanel .d-links button.d-lk:disabled { color: #A9B3CC; text-decoration: none; }
+
+/* the header's Menu */
+#market .m-menu { position: relative; display: inline-flex; }
+#market .m-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 210px; display: flex; flex-direction: column; gap: 1px; padding: 6px; background: #fff; border: 1px solid #E3E8F2; border-radius: 10px; box-shadow: 0 10px 30px rgba(16, 25, 54, .16); }
+#market .m-menu-pop.hidden { display: none; }
+#market .m-head-actions .m-menu-pop button { width: 100%; justify-content: flex-start; min-height: 32px; padding: 6px 10px; border: 0; border-radius: 7px; background: none; font-weight: 500; color: #101936; }
+#market .m-head-actions .m-menu-pop button:hover { background: #F0F4FF; }
+#market .m-menu-pop hr { width: 100%; border: 0; border-top: 1px solid #EEF1F7; margin: 4px 0; }
+body.term #market .m-menu-pop { border-color: #1F45C4; box-shadow: 0 8px 24px rgba(14, 27, 61, .2); padding: 4px; top: calc(100% + 5px); }
+body.term #market .m-head-actions .m-menu-pop button { color: #0E1B3D; border: 0; background: none; min-height: 28px; font-weight: 400; }
+body.term #market .m-head-actions .m-menu-pop button:hover { background: #EEF3FF; }
+body.term #market .m-menu-pop hr { border-top-color: #C9D6FF; }
