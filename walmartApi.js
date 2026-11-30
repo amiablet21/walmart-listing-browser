@@ -238,6 +238,23 @@ class WalmartClient {
   // the item could get. Walmart allows 3 requests a minute on this endpoint
   // (since Oct 27, 2026), so requests are spaced out and a 429 waits and tries
   // the same page again. onProgress(text) reports where it is.
+  // WFS stock: what Walmart's warehouses hold of each listing. → { SKU: [on hand, ready to sell] }
+  async wfsInventory() {
+    const out = {};
+    for (let offset = 0; offset < 30000; offset += 300) {
+      const body = await this.call("GET", `/v3/fulfillment/inventory?limit=300&offset=${offset}`);
+      const page = Array.isArray(body?.payload?.inventory) ? body.payload.inventory : [];
+      for (const r of page) {
+        if (!r?.sku) continue;
+        const nodes = Array.isArray(r.shipNodes) ? r.shipNodes : [];
+        const sum = (k) => nodes.reduce((t, n) => t + Math.max(0, Number(n?.[k]) || 0), 0);
+        out[String(r.sku).trim().toUpperCase()] = [sum("onHandQty"), sum("availToSellQty")];
+      }
+      if (page.length < 300) break;
+    }
+    return out;
+  }
+
   async priceIncentives(onProgress) {
     const say = (t) => { if (typeof onProgress === "function") onProgress(t); };
     const items = [], raw = [];

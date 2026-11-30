@@ -645,13 +645,14 @@ function renderPanel() {
         <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">Re-check</button>
         <button type="button" class="d-lk" id="mDiag" title="Copy diagnostics for this listing (to send when something looks wrong)">Diagnostics</button></span></div>
     </div>
-    ${groupLine}
+    ${lwRow(it.sku) ? "" : groupLine}
     <div class="d-two">
       <div class="d-col">
         <div class="m-card d-sell">
           <div class="d-card-head"><h4>Sellers</h4>${f.oos ? `<span class="m-st n">Out of stock</span>` : ""}<span class="m-muted">${f.sellers.length ? `${f.sellers.length} seller${f.sellers.length === 1 ? "" : "s"}` : ""}</span></div>
           ${sellBody}${sellersNote}${raiseHtml}
         </div>
+        ${lwProductCard(it)}
         <div class="m-card d-amz">
           <div class="d-card-head"><h4>Amazon</h4><span class="m-muted">${list.length ? `${list.length} listing${list.length === 1 ? "" : "s"} linked` : "no listings linked"}${sibs.length ? ` · shared by ${sibs.length + 1} Walmart SKUs` : ""}</span></div>
           ${amzHtml}
@@ -667,6 +668,7 @@ function renderPanel() {
       </div>
       <div class="d-col">
         <div class="m-card d-rp" id="mRpCard"></div>
+        <div class="m-card d-lw" id="mLwCard">${lwStockCard(it)}</div>
         <div class="m-card d-incbox"><div class="d-card-head"><h4>Incentive</h4></div><div class="d-inc">${incHtml}</div></div>
         ${mStoreEditing
           ? `<div class="m-store editing"><span class="m-muted">Your store on Walmart:</span><input id="mStoreInput" type="text" value="${esc(myStore)}" placeholder="Exactly as Walmart shows it" aria-label="Your store name on Walmart" /><span class="m-edit-actions"><button id="mStoreSave" class="primary">Save</button><button id="mStoreCancel">Cancel</button></span></div>`

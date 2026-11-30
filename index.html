@@ -303,6 +303,7 @@
           <button id="mBbxBtn" title="How often to scan, screenshots, and the results file for other apps" aria-label="Scan settings">
             <span>Scan settings</span>
           </button>
+          <button id="mConnBtn" title="Linnworks keys and the shared Drive folder: stock, sales and cost for each SKU">Connections</button>
           <hr />
           <button id="mViewBtn" title="Switch between the regular look and the terminal look (T)">Terminal view</button>
           </div>
@@ -604,6 +605,39 @@
     </div>
   </div>
 
+  <!-- Connections: Linnworks keys and the shared Drive folder -->
+  <div id="lwModal" class="modal-overlay hidden">
+    <div class="modal set-card conn-card" role="dialog" aria-labelledby="lwTitle">
+      <div class="set-head">
+        <h2 id="lwTitle">Connections</h2>
+        <p>Stock, sales and cost for each SKU. Read-only: nothing is changed.</p>
+      </div>
+      <div class="set-row">
+        <div class="set-text"><b>Linnworks API</b><span id="lwKeyState">Not connected</span></div>
+        <button id="lwKeysBtn" class="set-mini" type="button">Keys…</button>
+        <button id="lwSyncBtn" class="set-mini" type="button">Refresh</button>
+      </div>
+      <div id="lwKeysForm" class="set-form hidden">
+        <label><span>Application ID</span><input id="lwAppId" type="text" autocomplete="off" spellcheck="false" /></label>
+        <label><span>Application secret</span><input id="lwSecret" type="password" autocomplete="off" spellcheck="false" /></label>
+        <label><span>Token</span><input id="lwToken" type="password" autocomplete="off" spellcheck="false" /></label>
+        <div class="set-form-actions"><span id="lwTestState" class="set-test"></span><button id="lwRemove" class="linkish hidden" type="button">Remove keys</button><button id="lwTest" class="set-mini" type="button">Test</button><button id="lwKeysSave" class="set-mini" type="button">Save keys</button></div>
+      </div>
+      <div class="set-row">
+        <div class="set-text"><b>Shared Drive folder</b><span>Where your costs are kept (the DWS Stock folder)</span><code id="lwFolderPath" class="set-path"></code><span id="lwFolderState"></span></div>
+        <button id="lwFolderPick" class="set-mini" type="button">Change…</button>
+        <button id="lwFolderOpen" class="set-mini" type="button">Open</button>
+      </div>
+      <div class="set-row">
+        <div class="set-text"><b>Walmart API</b><span id="lwWmState"></span></div>
+        <button id="lwWmKeys" class="set-mini" type="button">Keys…</button>
+      </div>
+      <div class="set-foot">
+        <button id="lwClose" class="primary" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
   <!-- The scan's screenshot of a listing, opened from the eye in the row's panel -->
   <div id="shotModal" class="modal-overlay hidden">
     <div class="modal shot-card" role="dialog" aria-labelledby="shotTitle">
@@ -712,6 +746,7 @@
   </div>
 
   <script src="renderer.js"></script>
+  <script src="stock.js"></script>
   <script src="market.js"></script>
   <script src="repricerTab.js"></script>
   <script src="competitors.js"></script>
