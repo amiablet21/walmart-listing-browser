@@ -594,7 +594,7 @@ function renderPanel() {
   const fundBadge = wfx?.status === "enrolled" ? `<span class="m-fund">Walmart Funded</span>` : "";
   const sellBody = f.sellers.length
     ? `<table class="d-sellers"><thead><tr><th class="k">#</th><th>Seller</th><th class="r">Price</th></tr></thead><tbody>${f.sellers.map((s) =>
-      `<tr class="${s.mine ? "me" : ""}"><td class="k">${s.rank}</td><td title="${esc(s.shipNote || "")}">${esc(s.seller)}${s.isBB ? `<span class="d-tag">Buy box</span>` : ""}${s.mine ? `<span class="d-tag">You</span>` : ""}${s.wfs ? `<span class="d-tag wfs" title="Fulfilled by Walmart">WFS</span>` : ""}</td><td class="r">${fmt(s.price)}</td></tr>`).join("")}</tbody></table>`
+      `<tr class="${s.mine ? "me" : ""}" data-price="${s.price}" data-seller="${esc(s.seller)}" title="Click to use this price as your min or max"><td class="k">${s.rank}</td><td title="${esc(s.shipNote || "")}">${esc(s.seller)}${s.isBB ? `<span class="d-tag">Buy box</span>` : ""}${s.mine ? `<span class="d-tag">You</span>` : ""}${s.wfs ? `<span class="d-tag wfs" title="Fulfilled by Walmart">WFS</span>` : ""}</td><td class="r">${fmt(s.price)}</td></tr>`).join("")}</tbody></table>`
     : sellersHtml;
   // the incentive, on one line: badge, your price crossed out, what the customer pays, days left
   const daysLeft = wfx?.end ? Math.ceil((new Date(wfx.end).getTime() - Date.now()) / 86400000) : null;
@@ -659,6 +659,7 @@ function renderPanel() {
     if (!(await window.api.showPageSnapshot(it.itemId))) alert("No page snapshot is saved for this item. Re-check it to take one.");
   });
   p.querySelector("#mShotEye")?.addEventListener("click", () => { if (shot) openShotModal(it, shot); });
+  p.querySelectorAll(".d-sellers tbody tr").forEach((tr) => tr.addEventListener("click", (e) => openSellPop(e, Number(tr.dataset.price), tr.dataset.seller)));
   p.querySelector("#mDiag")?.addEventListener("click", async (e) => {
     const b = e.currentTarget;
     const bb = it.buyBox || null;
@@ -715,20 +716,48 @@ function renderPanel() {
 
 function saveQuiet() { window.api.saveItems(items); }
 
+// ---- a seller's price as your min or max ---------------------------------------------
+// Click a seller in the table: a small pop-up offers to make that price the
+// minimum or the maximum. It only fills the Repricer box; nothing is sent
+// until Push to Walmart.
+function closeSellPop() { $("mSellPop")?.classList.add("hidden"); }
+function openSellPop(e, price, seller) {
+  let pop = $("mSellPop");
+  if (!pop) { pop = document.createElement("div"); pop.id = "mSellPop"; pop.className = "m-pop hidden"; $("market").appendChild(pop); }
+  const can = !!$("mRpMin") && price > 0;
+  pop.innerHTML = `<div class="m-pop-h">${esc(seller)} · ${fmt(price)}</div>` + (can
+    ? `<button type="button" data-k="min">Make min ${fmt(price)}</button><button type="button" data-k="max">Make max ${fmt(price)}</button>`
+    : `<div class="m-pop-n">Import your strategy first to set a min and max here.</div>`);
+  pop.classList.remove("hidden");
+  pop.style.left = Math.max(8, Math.min(e.clientX, window.innerWidth - pop.offsetWidth - 8)) + "px";
+  pop.style.top = Math.max(8, Math.min(e.clientY + 10, window.innerHeight - pop.offsetHeight - 8)) + "px";
+  pop.onclick = (ev) => {
+    const k = ev.target.dataset?.k;
+    if (!k) return;
+    $(k === "min" ? "mRpMin" : "mRpMax").value = money(price);
+    rpEdit();
+    closeSellPop();
+  };
+}
+document.addEventListener("click", (e) => { if (!e.target.closest("#mSellPop") && !e.target.closest(".d-sellers tbody tr")) closeSellPop(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSellPop(); }, true);
+
 // ---- regular look / terminal look -----------------------------------------------------
 // One switch in the header (or T). The choice is kept between launches.
 let termView = localStorage.getItem("viewMode") === "terminal";
 function applyView() {
   document.body.classList.toggle("term", termView);
-  $("mViewBtn").textContent = termView ? "Regular view" : "Terminal view";
+  $("mViewBtn").textContent = $("sViewBtn").textContent = termView ? "Regular view" : "Terminal view";
 }
 function toggleView() {
   termView = !termView;
   localStorage.setItem("viewMode", termView ? "terminal" : "regular");
   applyView();
   if (amazonPageShown) window.api.showAmazon(null, amazonBounds());
+  if (appTab === "sheet") dockListing(); // the pane's bar changes height between the two looks
 }
 $("mViewBtn").addEventListener("click", toggleView);
+$("sViewBtn").addEventListener("click", toggleView);
 // The header's Menu: export, import, scan settings and the view switch.
 const menuShow = (on) => { $("mMenu").classList.toggle("hidden", !on); $("mMenuBtn").setAttribute("aria-expanded", on ? "true" : "false"); };
 $("mMenuBtn").addEventListener("click", (e) => { e.stopPropagation(); menuShow($("mMenu").classList.contains("hidden")); });

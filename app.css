@@ -1366,3 +1366,88 @@ body.term #market .act-none { padding: 6px 0; }
 #market .m-act .m-st { text-transform: capitalize; }
 body.term #market .m-act { padding-top: 0; border-top: 0; }
 body.term #market .m-act .m-st { text-transform: uppercase; }
+/* the screenshot pop-up: narrower, so the picture isn't blown up */
+.modal.shot-card { width: min(420px, 94vw); max-height: 86vh; }
+.shot-body { padding: 12px; }
+
+/* the view switch on the Incentive price list's toolbar */
+.toolbar .tb-view { margin-left: auto; font-size: 12px; font-weight: 600; padding: 4px 10px; width: auto; white-space: nowrap; }
+.toolbar .tb-view + #paneOpenBtn { margin-left: 4px; }
+
+/* ===== Incentive price list, terminal look: the same blue bar, square corners and thin blue lines ===== */
+body.term #side *, body.term #detail *, body.term #splitBar { border-radius: 0 !important; }
+body.term #side { background: #fff; color: #0E1B3D; }
+body.term #side .app-head { background: #1F45C4; min-height: 40px; gap: 12px; padding: 0 14px !important; border-bottom: 0; margin-bottom: 0; }
+body.term #side .app-head .brand-mark { display: none; }
+body.term #side .app-head .m-title { font-weight: 600; font-size: 13.5px; text-transform: uppercase; letter-spacing: .02em; color: #fff; }
+body.term #side .app-head button.version { color: #C9D6FF; border-color: rgba(255, 255, 255, .35); background: none; }
+body.term #side .app-head button.version:hover, body.term #side .app-head button.version.has-update { color: #fff; border-color: #fff; }
+body.term #side .app-tabs { gap: 4px; margin-left: 6px; }
+body.term #side .app-tab { color: #C9D6FF; background: none; padding: 3px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .02em; }
+body.term #side .app-tab:hover { color: #fff; background: rgba(255, 255, 255, .12); }
+body.term #side .app-tab.active { background: #fff; color: #1F45C4; }
+body.term #side .brand .badge { background: none; color: #C9D6FF; border: 1px solid rgba(255, 255, 255, .35); }
+body.term #side .toolbar { padding: 4px 8px; gap: 2px; background: #EEF3FF; border-bottom: 1px solid #C9D6FF; }
+body.term #side .toolbar .tb-ghost { color: #1F45C4; }
+body.term #side .toolbar .tb-ghost:hover:not(:disabled) { background: #fff; color: #1F45C4; }
+body.term #side .toolbar .tb-view { text-decoration: underline; text-underline-offset: 2px; font-weight: 400; font-size: 13px; }
+body.term #side .tb-sep { background: #C9D6FF; }
+body.term #side .find-bar { padding: 0; gap: 0; border-bottom: 1px solid #E3E9F7; position: relative; }
+body.term #side .find-bar .find-icon { display: none; }
+body.term #side .find-bar::before { content: ">"; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #1F45C4; font-weight: 600; z-index: 1; }
+body.term #side .find-bar input { border: 0; padding: 8px 10px 8px 30px; font-size: 13.5px; background: #fff; color: #0E1B3D; box-shadow: none; outline: none; }
+body.term #side .find-bar input:focus { box-shadow: inset 0 -2px 0 #1F45C4; }
+body.term #side .find-bar button { border: 0; background: none; color: #1F45C4; }
+body.term #side .find-bar .find-count, body.term #side .save-state { color: #7482A6; padding-right: 12px; }
+body.term #side .sheet-wrap { border-top: 0; }
+body.term #sheet { font-size: 13px; }
+body.term #sheet thead th { background: #EEF3FF; color: #1F45C4; font-weight: 600; font-size: 12px; letter-spacing: .02em; border-bottom: 1px solid #C9D6FF; padding: 6px 8px; }
+body.term #sheet thead th.rn { background: #EEF3FF; border-color: #C9D6FF; }
+body.term #sheet thead th.drop-left { box-shadow: inset 3px 0 0 #1F45C4; } body.term #sheet thead th.drop-right { box-shadow: inset -3px 0 0 #1F45C4; }
+body.term #sheet thead th .col-del:hover { background: #C9D6FF; }
+body.term #sheet td { border-bottom: 1px solid #F0F3FA; color: #0E1B3D; }
+body.term #sheet td.rn { background: #FAFBFE; color: #7482A6; border-right: 1px solid #E3E9F7; }
+body.term #sheet td.sku { font-family: inherit; font-size: 13px; font-weight: 600; color: #0E1B3D; }
+body.term #sheet td.sku .b { background: #1F45C4; color: #fff; text-transform: uppercase; }
+body.term #sheet td.sku .b.us { background: #12804F; color: #fff; } body.term #sheet td.sku .b.int { background: #1F45C4; color: #fff; }
+body.term #sheet td.neg { color: #C2321F; }
+body.term #sheet .sku-row:hover td, body.term #sheet .sku-row:hover td.sku { background: #F5F8FF; }
+body.term #sheet .sku-row:hover td.rn { background: #EEF3FF; }
+body.term #sheet .sku-row.sel td, body.term #sheet .sku-row.sel td.sku { background: #1F45C4; color: #fff; }
+body.term #sheet .sku-row.sel td.rn { background: #1F45C4; color: #C9D6FF; border-right-color: #1F45C4; }
+body.term #sheet .sku-row.sel td.neg { color: #fff; }
+body.term #sheet .sku-row.sel td.sku .b { background: #fff; color: #1F45C4; }
+body.term #sheet td.active-cell { outline: 2px solid #1F45C4; }
+body.term #sheet .sku-row.sel td.active-cell { outline-color: #fff; }
+body.term #sheet td.editing input { border-color: #1F45C4; color: #0E1B3D; }
+body.term #sheet td.hl { background: #FFF1C2 !important; color: #0E1B3D !important; }
+body.term #sheet tr.secr td.grp { background: #EEF3FF; color: #1F45C4; border-top: 1px solid #C9D6FF; border-bottom: 1px solid #C9D6FF; padding: 6px 8px; text-transform: uppercase; letter-spacing: .02em; font-weight: 600; }
+body.term #sheet tr.secr td.rn { background: #EEF3FF; border-top: 1px solid #C9D6FF; border-bottom: 1px solid #C9D6FF; border-right-color: #C9D6FF; }
+body.term #sheet tr.modr td.grp { background: #F5F8FF; color: #0E1B3D; opacity: 1; font-size: 13px; letter-spacing: 0; }
+body.term #sheet tr.modr td.rn { background: #F5F8FF; }
+body.term #sheet tr.secr .tw, body.term #sheet tr.modr .tw { color: #7482A6; }
+body.term #splitBar::before { background: #1F45C4; }
+/* the Walmart page's bar: the right half of the same blue bar */
+body.term #detail .detail-bar { background: #1F45C4; border-bottom: 0; min-height: 40px; padding: 0 12px; gap: 8px; color: #fff; }
+body.term #detail .detail-bar .ghost, body.term #detail .detail-bar button { color: #fff; }
+body.term #detail .detail-bar .ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .14); color: #fff; }
+body.term #detail .cur-sku { color: #fff; font-size: 13.5px; } body.term #detail .cur-item { color: #C9D6FF; }
+body.term #detail .seg { background: none; border: 1px solid rgba(255, 255, 255, .45); padding: 0; }
+body.term #detail .seg-btn { color: #C9D6FF; background: none; }
+body.term #detail .seg-btn.active { background: #fff; color: #1F45C4; box-shadow: none; }
+
+/* click a seller: make that price your min or max */
+#market .d-sellers tbody tr { cursor: pointer; }
+#market .d-sellers tbody tr:hover td { background: #F7F9FE; }
+#market .d-sellers tbody tr.me:hover td { background: #E9EFFF; }
+#market .m-pop { position: fixed; z-index: 60; min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: #fff; border: 1px solid #E3E8F2; border-radius: 10px; box-shadow: 0 10px 30px rgba(16, 25, 54, .18); font-size: 13px; }
+#market .m-pop.hidden { display: none; }
+#market .m-pop-h { padding: 4px 10px 6px; font-size: 12px; color: #6B7693; white-space: nowrap; }
+#market .m-pop-n { padding: 4px 10px 6px; max-width: 220px; color: #47527A; }
+#market .m-pop button { font: inherit; font-weight: 600; text-align: left; cursor: pointer; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: #101936; white-space: nowrap; }
+#market .m-pop button:hover { background: #F0F4FF; color: #2450D8; }
+body.term #market .m-pop { border-color: #1F45C4; padding: 4px; }
+body.term #market .m-pop button { font-weight: 400; color: #0E1B3D; }
+body.term #market .m-pop button:hover { background: #EEF3FF; color: #1F45C4; }
+body.term #market .d-sellers tbody tr:hover td { background: #F5F8FF; }
+body.term #market .m-pop-h { color: #7482A6; }
