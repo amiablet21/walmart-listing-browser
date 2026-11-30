@@ -161,6 +161,7 @@ function renderSharedPanel() {
   const had = document.activeElement?.id === "cFind" ? document.activeElement.selectionStart : null;
   p.innerHTML = `<div class="d-head"><div class="d-title"><h2>Shared listings</h2>${tags}</div><div class="d-sub"><span class="m-muted">${meta}</span>${links}</div></div>${body}`;
   if (had != null) { const el = $("cFind"); if (el) { el.focus(); el.setSelectionRange(had, had); } }
+  shPlacePop();
 }
 // The bar under the seller list: how many stores are ticked, or how the run is going.
 function renderPickBar() {
@@ -370,8 +371,23 @@ $("cPanel").addEventListener("click", async (e) => {
   } else return;
   renderCompetitors();
 });
-// a click anywhere else closes an open drop-down
+// An open drop-down is placed against the window, under its button: the list's card cuts off
+// whatever hangs out of it, and with only a row or two in the list the drop-down did.
+function shPlacePop() {
+  const pop = document.querySelector("#cPanel .c-ddpop");
+  if (!pop) return;
+  const b = pop.parentElement.querySelector(".c-dd").getBoundingClientRect();
+  pop.style.position = "fixed";
+  pop.style.right = "auto";
+  pop.style.top = Math.round(b.bottom + 4) + "px";
+  pop.style.maxHeight = Math.max(140, window.innerHeight - b.bottom - 16) + "px";
+  pop.style.left = Math.round(Math.max(8, Math.min(b.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 8))) + "px";
+}
+// a click anywhere else closes an open drop-down; so does scrolling the list or resizing the window
 document.addEventListener("click", (e) => { if (shPop && !e.target.closest(".c-ddw")) { shPop = null; if (inComp()) renderCompetitors(); } });
+const shClosePop = () => { if (shPop) { shPop = null; if (inComp()) renderCompetitors(); } };
+$("cPanel").addEventListener("scroll", (e) => { if (!e.target.closest?.(".c-ddpop")) shClosePop(); }, true);
+window.addEventListener("resize", shClosePop);
 $("cPanel").addEventListener("input", (e) => { if (e.target.id === "cFind") { cFind = e.target.value; renderCompetitors(); } });
 [$("cPanel"), $("cSearch"), $("cAddUrl"), $("cAddName")].forEach((el) => el.addEventListener("keydown", (e) => {
   if (e.target.tagName !== "INPUT") return;
