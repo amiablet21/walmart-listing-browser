@@ -808,8 +808,10 @@ const OFFERS_SCRIPT = `(async () => {
       last = text;
       await new Promise((r) => setTimeout(r, 500));
     }
-    const list = dedupe(parse(text || document.body?.innerText || ""));
-    return { list, why: list.length ? null : "no-match" };
+    if (text || !window.__wlbClickLink) {
+      const list = dedupe(parse(text || document.body?.innerText || ""));
+      return { list, why: list.length ? null : "no-match", panel: !!(text && window.__wlbKeepOpen) };
+    }
   }
   try {
     // a panel already open (a retry) is read as is
@@ -833,7 +835,7 @@ const OFFERS_SCRIPT = `(async () => {
       if (!btn) return found.length > 1 ? { list: dedupe(found), why: null } : { list: [], why: "no-link" };
       // a real link would navigate away mid-read: let the caller load that page
       const href = btn.tagName === "A" ? btn.getAttribute("href") || "" : "";
-      if (href && !href.startsWith("#") && !/^javascript:/i.test(href)) return { list: [], why: "link-page" };
+      if (href && !href.startsWith("#") && !/^javascript:/i.test(href) && !window.__wlbClickLink) return { list: [], why: "link-page" };
       btn.click();
       // the panel fills in from a separate request: wait until its text has
       // settled, up to ~7 s
@@ -894,9 +896,9 @@ const STOCK_SCRIPT = `(() => {
 // only ever for the hidden worker.
 // `check` (a buy box check) always opens the panel and leaves it open, so it
 // can be screenshotted; `panel` in the result says it is open.
-async function readOffers(v, deep = false, check = false) {
+async function readOffers(v, deep = false, check = false, click = false) {
   try {
-    const flags = `window.__wlbDeep = ${deep ? "true" : "false"}; window.__wlbForcePanel = window.__wlbKeepOpen = ${check ? "true" : "false"};\n`;
+    const flags = `window.__wlbDeep = ${deep ? "true" : "false"}; window.__wlbForcePanel = window.__wlbKeepOpen = ${check ? "true" : "false"}; window.__wlbClickLink = ${click ? "true" : "false"};\n`;
     const r = await v.webContents.executeJavaScript(flags + OFFERS_SCRIPT, true);
     if (Array.isArray(r)) return { list: r, why: null };
     return { list: Array.isArray(r?.list) ? r.list : [], why: r?.why ?? null, panel: !!r?.panel };
@@ -1173,11 +1175,23 @@ async function marketReadWalmart(itemId, opts = {}) {
     if (w.__item !== itemId) return null;
     if (page.list.length > r.list.length) r = { ...page, panel: false };
   }
+  // Still no sellers panel on a listing that has other sellers: click the
+  // "Compare all sellers" link itself, as a person would. (Loading the
+  // all-sellers address doesn't open the panel on every listing — one whose
+  // main offer is out of stock, for a start.)
+  if (check && w.__lastPrice.others !== 0) {
+    const open = await w.webContents.executeJavaScript('!!document.querySelector("[data-wlb-panel]")', true).catch(() => false);
+    if (!open) {
+      const clicked = await readOffers(w, true, true, true);
+      if (w.__item !== itemId) return null;
+      if (clicked.panel && clicked.list.length >= r.list.length) r = clicked;
+    }
+  }
   // the screenshot: the all-sellers page when that is where the list was read,
   // the open panel otherwise, and the buy box when there is no list to show
   let shot = null;
   if (check && opts.scanId) {
-    shot = await saveShot(w, itemId, opts.scanId, w.__onSellers === itemId ? "page" : r.panel ? "panel" : "buybox");
+    shot = await saveShot(w, itemId, opts.scanId, r.panel ? "panel" : w.__onSellers === itemId ? "page" : "buybox");
     if (w.__item !== itemId) return null;
     // The page says there are more sellers, yet the picture is the buy box:
     // the sellers panel wasn't found. Keep a note of what the page held, next
