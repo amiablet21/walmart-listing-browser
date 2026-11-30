@@ -997,12 +997,27 @@ function renderRpFoot() {
       : c ? `${short} · <button type="button" class="linkish" id="mRpUndo">Undo</button>`
       : "";
     const under = [line, why ? esc(why) : ""].filter(Boolean).join(" · ");
-    html = `${tip ? `<div class="d-tip">${tip}</div>` : ""}<button type="button" class="primary wide" id="mRpPush" ${off ? "disabled" : ""}>${label}</button>${under ? `<div class="d-foot">${under}</div>` : ""}`;
+    // changes typed on other listings ride along with the next push: say which, so the button's count is no surprise
+    const others = out.filter((x) => rKey(x.sku) !== k);
+    const known = new Set(items.map((x) => String(x.sku ?? "").trim().toLowerCase()));
+    const waiting = !others.length ? "" : `<div class="d-wait"><div class="d-wait-h">${others.length === 1 ? "1 change is waiting on another SKU" : `${others.length} changes are waiting on other SKUs`}</div>${others.slice(0, 4).map((x) =>
+      `<div class="d-wait-row">${known.has(x.sku.toLowerCase()) ? `<button type="button" class="linkish" data-rpgo="${esc(x.sku)}" title="Open this listing">${esc(x.sku)}</button>` : `<b>${esc(x.sku)}</b>`}<span>${esc(actChange(x, rBase(x.sku)))}</span><button type="button" class="linkish" data-rpundo="${esc(x.sku)}">Undo</button></div>`).join("")}${others.length > 4 ? `<div class="d-wait-row"><span>and ${others.length - 4} more</span></div>` : ""}</div>`;
+    html = `${tip ? `<div class="d-tip">${tip}</div>` : ""}<button type="button" class="primary wide" id="mRpPush" ${off ? "disabled" : ""}>${label}</button>${under ? `<div class="d-foot">${under}</div>` : ""}${waiting}`;
   }
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
   const note = $("mRpNote"), nh = rpNoteHtml();
   if (note && note.dataset.html !== nh) { note.innerHTML = nh; note.dataset.html = nh; }
 }
+// a change waiting on another listing: open that listing, or drop the change
+$("mPanel").addEventListener("click", (e) => {
+  if (!rpOn()) return;
+  const go = e.target.closest("[data-rpgo]"), un = e.target.closest("[data-rpundo]");
+  if (go) {
+    const j = items.findIndex((x) => String(x.sku ?? "").trim().toLowerCase() === go.dataset.rpgo.toLowerCase());
+    if (j < 0) return;
+    if (mktPane()) select(j); else { mSelected = j; mEditing = null; renderMarket(); }
+  } else if (un) { delete rEdits[rKey(un.dataset.rpundo)]; rSave(); renderRpCard(); }
+});
 $("mPanel").addEventListener("click", (e) => {
   const id = e.target.id;
   if (!rpOn() || !id) return;
