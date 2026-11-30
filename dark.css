@@ -118,6 +118,8 @@ body.dkm #market .m-wf-line { margin: -6px 0 16px; padding: 9px 12px; border-rad
 body.dkm #market .m-group { color: #B6BBC9; margin-bottom: 12px; }
 body.dkm #market .d-two { display: flex; flex-direction: column; align-items: stretch; gap: 20px; margin-top: 0; }
 body.dkm #market .d-col { display: contents; }
+/* (no Amazon box in this look) */
+body.dkm #market .d-amz { display: none; }
 body.dkm #market .d-sell { order: 1; } body.dkm #market .d-rp { order: 2; } body.dkm #market .d-incbox { order: 3; } body.dkm #market .d-amz { order: 4; } body.dkm #market .m-notes { order: 5; } body.dkm #market .m-store { order: 6; }
 body.dkm #market .m-card { background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
 body.dkm #market .d-card-head { padding: 0 0 8px; border-bottom: 1px solid #232733; background: none; gap: 8px; }
