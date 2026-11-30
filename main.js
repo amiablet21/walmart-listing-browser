@@ -1543,7 +1543,7 @@ function rprSetTest(patch) {
   return rprPublic(d);
 }
 
-// Screenshots: one folder per scan, named for when it started; old scans are pruned.
+// Screenshots: one folder per scan, named for when it started. Only the latest scan is kept.
 const safeScanId = (id) => (/^[0-9A-Za-z_-]{6,40}$/.test(String(id ?? "")) ? String(id) : null);
 function newScan() {
   const d = new Date();
@@ -1551,7 +1551,7 @@ function newScan() {
   const id = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
   try {
     fs.mkdirSync(path.join(shotsRoot(), id), { recursive: true });
-    const keep = loadBbx().keepScans;
+    const keep = 1; // only the latest scan's pictures stay on disk; starting a scan deletes the ones before it
     const dirs = fs.readdirSync(shotsRoot(), { withFileTypes: true }).filter((e) => e.isDirectory() && safeScanId(e.name)).map((e) => e.name).sort();
     for (const old of dirs.slice(0, Math.max(0, dirs.length - keep))) fs.rmSync(path.join(shotsRoot(), old), { recursive: true, force: true });
   } catch (e) { console.error("Failed to prepare the screenshot folder:", e); }
