@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Incentive list, new look</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 34px 36px; background: #4a5268; font: 13.5px/1.5 "Geist", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #0E1B3D; width: 1640px; }
+.tag { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 3px; }
+.why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 12px; }
+.win { background: #fff; border: 1px solid #1F45C4; box-shadow: 0 18px 50px rgba(0, 0, 0, .3); display: flex; flex-direction: column; height: 760px; }
+.b { color: #1F45C4; } .mut { color: #7482A6; } .red { color: #C2321F; } .grn { color: #12804F; }
+b { font-weight: 600; }
+.lk { color: #1F45C4; text-decoration: underline; text-underline-offset: 2px; }
+.tg { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: #fff; padding: 0 6px; line-height: 17px; vertical-align: 1px; }
+.tg.b { background: #1F45C4; color: #fff; } .tg.grn { background: #12804F; } .tg.red { background: #C2321F; }
+.bar { display: flex; align-items: center; gap: 22px; padding: 0 16px; height: 38px; background: #1F45C4; color: #fff; }
+.bar .t { font-weight: 600; } .bar .tabs { display: flex; gap: 4px; } .bar .tabs span { padding: 3px 10px; color: #C9D6FF; } .bar .tabs .on { background: #fff; color: #1F45C4; font-weight: 600; }
+.bar .r { margin-left: auto; color: #C9D6FF; }
+.body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 760px 1fr; }
+.pane { min-width: 0; display: flex; flex-direction: column; } .pane + .pane { border-left: 1px solid #1F45C4; }
+.ph { padding: 6px 14px; background: #EEF3FF; border-bottom: 1px solid #C9D6FF; color: #1F45C4; font-weight: 600; display: flex; gap: 14px; align-items: center; }
+.ph .r { margin-left: auto; font-weight: 400; color: #7482A6; display: flex; gap: 14px; }
+.prompt { padding: 8px 14px; border-bottom: 1px solid #E3E9F7; display: flex; gap: 18px; } .prompt .cur { display: inline-block; width: 8px; height: 15px; background: #1F45C4; vertical-align: -2px; margin-left: 2px; }
+.prompt .r { margin-left: auto; display: flex; gap: 14px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: #1F45C4; padding: 6px 12px; background: #EEF3FF; border-bottom: 1px solid #C9D6FF; }
+td { padding: 6px 12px; border-bottom: 1px solid #F0F3FA; white-space: nowrap; }
+.rt { text-align: right; } td.n { width: 34px; color: #7482A6; text-align: right; background: #FAFBFE; border-right: 1px solid #E3E9F7; }
+tr.g1 td { background: #F5F8FF; font-weight: 600; border-bottom: 1px solid #C9D6FF; border-top: 1px solid #C9D6FF; } tr.g2 td { color: #46557E; font-weight: 600; }
+tr.sel td { background: #1F45C4; color: #fff; } tr.sel td.n { background: #1F45C4; color: #C9D6FF; border-right-color: #1F45C4; } tr.sel .red { color: #fff; }
+td.edit { box-shadow: inset 0 0 0 2px #1F45C4; background: #fff !important; color: #0E1B3D !important; }
+.ghost { color: #7482A6; font-style: italic; }
+.page { flex: 1 1 auto; background: #F7F9FD; display: flex; align-items: center; justify-content: center; color: #7482A6; position: relative; }
+.wm { position: absolute; inset: 14px; background: #fff; border: 1px solid #E3E9F7; padding: 18px 22px; color: #0E1B3D; }
+.wm h3 { margin: 0 0 6px; font-size: 16px; } .wm .p { font-size: 26px; font-weight: 600; margin: 10px 0 4px; }
+.wm .box { border: 1px solid #E3E9F7; padding: 12px 14px; margin-top: 14px; width: 330px; }
+.act { display: flex; align-items: center; gap: 14px; padding: 6px 14px; background: #EEF3FF; border-top: 1px solid #1F45C4; color: #7482A6; } .act b { color: #1F45C4; } .act .r { margin-left: auto; }
+.keys { display: flex; gap: 22px; padding: 6px 14px; background: #fff; border-top: 1px solid #C9D6FF; color: #7482A6; } .keys b { color: #1F45C4; }
+</style>
+</head>
+<body>
+
+<p class="tag">Incentive list · same look</p>
+<p class="why">Same blue bar, square corners and labels as the Market tab. The sheet works exactly as it does now (edit cells, groups, search, import, export); only the look changes. The activity log is shown collapsed here: one line at the bottom, click it to open.</p>
+<div class="win">
+  <div class="bar"><span class="t">WALMART LISTING BROWSER</span><div class="tabs"><span class="on">1:INCENTIVE LIST</span><span>2:MARKET</span></div>
+    <span class="r">225 rows · saved 10:41 PM · v0.9.0</span></div>
+
+  <div class="body">
+    <div class="pane">
+      <div class="ph">PRICE LIST<span class="r"><span>225 rows</span></span></div>
+      <div class="prompt"><span><span class="b">&gt;</span> search sku, item id, price<span class="cur"></span></span>
+        <span class="r"><span class="lk">undo</span><span class="lk">redo</span><span class="lk">import</span><span class="lk">export</span><span class="lk">save</span></span></div>
+      <table>
+        <tr><th style="width:34px"></th><th>SKU</th><th>ITEM ID</th><th class="rt">BEFORE PRICE</th><th class="rt">DURING INCENTIVE</th><th class="rt">% CHANGE</th></tr>
+        <tr class="g1"><td class="n"></td><td colspan="5">▾ Tablets <span class="mut" style="font-weight:400">148</span></td></tr>
+        <tr class="g2"><td class="n"></td><td colspan="5">&nbsp;&nbsp;▾ Tab A11 <span class="mut" style="font-weight:400">12</span></td></tr>
+        <tr class="sel"><td class="n">2</td><td><b>X133-64GB-GRAY-1</b> <span class="tg b" style="background:#fff;color:#1F45C4">WALMART FUNDED</span></td><td>19132403534</td><td class="rt">149.99</td><td class="rt edit">134.99</td><td class="rt"><span class="red">(10.0%)</span></td></tr>
+        <tr><td class="n">3</td><td><b>X133-64GB-SILVER-1</b></td><td>21107613528</td><td class="rt">149.99</td><td class="rt">139.99</td><td class="rt red">(6.7%)</td></tr>
+        <tr><td class="n">4</td><td><b>X133-128GB-GRAY</b></td><td>20183771747</td><td class="rt">229.99</td><td class="rt">219.99</td><td class="rt red">(4.3%)</td></tr>
+        <tr><td class="n">5</td><td><b>X135-64GB-GRAY-LTE</b></td><td>17977102065</td><td class="rt">169.99</td><td class="rt">156.69</td><td class="rt red">(7.8%)</td></tr>
+        <tr><td class="n">6</td><td><b>X135-128GB-GRAY-GLOBAL-1</b></td><td>19590622402</td><td class="rt ghost">177.99</td><td class="rt">169.99</td><td class="rt ghost">(4.5%)</td></tr>
+        <tr class="g2"><td class="n"></td><td colspan="5">&nbsp;&nbsp;▾ Tab A11+ <span class="mut" style="font-weight:400">9</span></td></tr>
+        <tr><td class="n">7</td><td><b>X230-128GB-SILVER-GLOBAL</b></td><td>20921252448</td><td class="rt">269.99</td><td class="rt">249.99</td><td class="rt red">(7.4%)</td></tr>
+        <tr><td class="n">8</td><td><b>X230-256GB-GRAY-1</b> <span class="tg b">WALMART FUNDED</span></td><td>20921252448</td><td class="rt">369.99</td><td class="rt">349.00</td><td class="rt red">(5.7%)</td></tr>
+        <tr class="g1"><td class="n"></td><td colspan="5">▾ Phones <span class="mut" style="font-weight:400">77</span></td></tr>
+        <tr class="g2"><td class="n"></td><td colspan="5">&nbsp;&nbsp;▾ Galaxy S26 Ultra <span class="mut" style="font-weight:400">6</span></td></tr>
+        <tr><td class="n">9</td><td><b>S26-ULTRA-512GB-BLUE-1</b></td><td>17837211419</td><td class="rt">1249.99</td><td class="rt">1159.99</td><td class="rt red">(7.2%)</td></tr>
+        <tr><td class="n">10</td><td><b>S26-ULTRA-512GB-BLUE-US</b></td><td>17837211420</td><td class="rt">1329.99</td><td class="rt">1289.99</td><td class="rt red">(3.0%)</td></tr>
+      </table>
+    </div>
+
+    <div class="pane">
+      <div class="ph">WALMART PAGE<span style="font-weight:400;color:#7482A6">X133-64GB-GRAY-1</span>
+        <span class="r"><span class="b" style="font-weight:600;box-shadow:inset 0 -2px 0 #1F45C4">listing</span><span>seller center</span><span>‹ ›</span><span>− 100% +</span><span class="lk">open in browser</span><span class="lk">close</span></span></div>
+      <div class="page"><div class="wm">
+        <h3>Samsung Galaxy Tab A11 (Wi-Fi) 64GB + 4GB RAM, 8.7" Display, Gray</h3>
+        <span class="mut">The live walmart.com page for the selected row shows here, as it does now.</span>
+        <div class="box"><div class="p">$134.99</div><div class="mut">Sold and shipped by HotDeals</div><div class="mut" style="margin-top:8px">More seller options (6) · Compare all sellers</div></div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="act"><b>▸ ACTIVITY</b><span class="tg grn">ACCEPTED</span><span>10:42 PM · push · X400256GBSILV-INTL · min 409.99 → 419.99</span><span class="r">2 new · click to open</span></div>
+  <div class="keys"><span><b>↑↓←→</b> move</span><span><b>Enter</b> edit</span><span><b>Ctrl+F</b> search</span><span><b>Ctrl+Z</b> undo</span><span><b>Ctrl+S</b> save</span><span><b>A</b> activity</span></div>
+</div>
+
+</body>
+</html>
