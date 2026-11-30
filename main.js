@@ -1054,6 +1054,14 @@ function scheduleReadPrice(v, withOffers = false) {
 const customerUrl = (itemId) => `https://www.walmart.com/ip/${encodeURIComponent(itemId)}`;
 const SELLER_HOME = "https://seller.walmart.com/items-and-inventory/manage-items";
 
+// The page measures in its own pixels; in a zoomed window (Ctrl/Cmd and + or −) those are
+// bigger or smaller than the window's. A view is placed in the window's pixels, so a rectangle
+// measured by the page is scaled first — or the Walmart page sits shifted and cut off.
+function viewRect(b) {
+  let z = 1;
+  try { z = win?.webContents.getZoomFactor() || 1; } catch { /* window gone */ }
+  return { x: Math.round(b.x * z), y: Math.round(b.y * z), width: Math.max(0, Math.round(b.width * z)), height: Math.max(0, Math.round(b.height * z)) };
+}
 function paneShow(itemId, b, mode) {
   mode = mode === "seller" ? "seller" : "customer";
   const created = !panes[mode];
@@ -1063,12 +1071,7 @@ function paneShow(itemId, b, mode) {
   paneWanted = true;
   const other = panes[mode === "seller" ? "customer" : "seller"];
   if (other) other.setVisible(false);
-  v.setBounds({
-    x: Math.round(b.x),
-    y: Math.round(b.y),
-    width: Math.max(0, Math.round(b.width)),
-    height: Math.max(0, Math.round(b.height)),
-  });
+  v.setBounds(viewRect(b));
   v.setVisible(true);
   if (mode === "seller") {
     // load Seller Center once, ever; after that the user browses it freely
@@ -1892,7 +1895,7 @@ function amazonShow(asin, b) {
   const v = ensureAmazon();
   if (asin && v.__asin !== asin) { v.__asin = asin; v.webContents.loadURL(amazonUrl(asin)).catch(() => {}); }
   else if (!v.webContents.getURL()) v.webContents.loadURL("https://www.amazon.com/").catch(() => {});
-  v.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.max(0, Math.round(b.width)), height: Math.max(0, Math.round(b.height)) });
+  v.setBounds(viewRect(b));
   v.setVisible(true);
   amazonShown = true;
   return true;
