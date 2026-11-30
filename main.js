@@ -699,7 +699,7 @@ const OFFERS_SCRIPT = `(async () => {
   const ok = (n) => typeof n === "number" && Number.isFinite(n) && n > 0;
   const found = [];
   // one entry per seller and price (a read that knows the shipping wins), cheapest total first
-  const dedupe = (arr) => { const by = new Map(); for (const o of arr) { const k = o.seller.toLowerCase() + "|" + o.price; const p = by.get(k); if (!p) by.set(k, { ...o }); else { if (o.wfs) p.wfs = true; if (p.shipping == null && o.shipping != null) p.shipping = o.shipping; if (!p.shipNote && o.shipNote) p.shipNote = o.shipNote; } } return [...by.values()].sort((a, b) => (a.price + (a.shipping || 0)) - (b.price + (b.shipping || 0))).slice(0, 40); };
+  const dedupe = (arr) => { const by = new Map(); for (const o of arr) { const k = o.seller.toLowerCase() + "|" + o.price; const p = by.get(k); if (!p) by.set(k, { ...o }); else { if (o.wfs) p.wfs = true; if (!p.condition && o.condition) p.condition = o.condition; if (p.shipping == null && o.shipping != null) p.shipping = o.shipping; if (!p.shipNote && o.shipNote) p.shipNote = o.shipNote; } } return [...by.values()].sort((a, b) => (a.price + (a.shipping || 0)) - (b.price + (b.shipping || 0))).slice(0, 40); };
   // shipping cost inside one offer of Walmart's data payload (0 = free, null = not stated)
   const shipOf = (e) => { let hit = null; const look = (o, d) => { if (hit != null || !o || typeof o !== "object" || d > 3) return; for (const k in o) { const v = o[k]; if (/^(ship(ping)?(Price|Cost|Charge|Fee)|deliveryPrice)$/i.test(k)) { const n = v && typeof v === "object" ? num(v.price ?? v.amount ?? v.priceString) : num(v); if (n != null) { hit = n; return; } } else if (/^(freeShipping|isFreeShipping)$/i.test(k) && v === true) { hit = 0; return; } else if (v && typeof v === "object" && !Array.isArray(v)) look(v, d + 1); } }; look(e, 0); return hit; };
   try {
@@ -772,7 +772,8 @@ const OFFERS_SCRIPT = `(async () => {
       for (let j = Math.max(at, i) + 1; j <= to; j++) { if (sellerAt[j] || (at < i && priceRe.test(lines[j]))) { to = j - 1; break; } }
       // "Fulfilled by Walmart" on the card: the offer ships from Walmart's warehouse (WFS)
       const card = lines.slice(from, to + 1);
-      out.push({ seller, price, ...shipIn(card), wfs: card.some((x) => /fulfilled by walmart/i.test(x)) });
+      const cm = card.map((x) => /^((?:Restored|Pre-?Owned|Used|Refurbished)(?::\\s*[A-Za-z][A-Za-z ]{1,24}?)?|Open Box)(?:\\s+More details)?$/i.exec(x)).find(Boolean);
+      out.push({ seller, price, ...shipIn(card), wfs: card.some((x) => /fulfilled by walmart/i.test(x)), ...(cm ? { condition: cm[1].trim() } : {}) });
     });
     return out;
   };
@@ -792,7 +793,7 @@ const OFFERS_SCRIPT = `(async () => {
     if (!hit) {
       const vw = window.innerWidth, vh = window.innerHeight;
       const title = [...document.querySelectorAll('h1, h2, h3, h4, [role="heading"], span, div, p')].find((e) => e.getClientRects().length && e.children.length === 0
-        && /^(More seller options|Compare all sellers|All sellers|Seller options)$/i.test((e.textContent || "").trim()) && !e.closest("a, button"));
+        && /^(More seller options|Compare all sellers|All sellers|Seller options|More conditions from other sellers|More conditions)$/i.test((e.textContent || "").trim()) && !e.closest("a, button"));
       for (let e = title; e && e !== document.body; e = e.parentElement) {
         const r = e.getBoundingClientRect();
         if (r.width > vw * 0.6) break;
@@ -835,7 +836,28 @@ const OFFERS_SCRIPT = `(async () => {
     let text = panelText();
     if (!text) {
       // the link's text can carry a "from $X" line too, so allow some length
-      const findBtn = () => [...document.querySelectorAll('button, a, [role="button"]')].find((b) => /Compare all (?:\\d+ )?sellers|More seller options|(?:See|View) all sellers|All sellers|\\d+ (?:more|other) sellers?|\\d+ sellers/i.test((b.textContent || "").trim()) && (b.textContent || "").trim().length < 120);
+      const links = () => [...document.querySelectorAll('button, a, [role="button"]')].filter((b) => (b.textContent || "").trim().length < 120);
+      const sellersBtn = () => links().find((b) => /Compare all (?:\\d+ )?sellers|More seller options|(?:See|View) all sellers|All sellers|\\d+ (?:more|other) sellers?|\\d+ sellers/i.test((b.textContent || "").trim()));
+      // "More conditions from other sellers": the same item sold open box or restored
+      const condBtn = () => links().find((b) => /More conditions/i.test((b.textContent || "").trim()));
+      const settle = async () => { let t = "", last = ""; for (let i = 0; i < 14; i++) { await new Promise((r) => setTimeout(r, 500)); t = panelText(); if (t && t === last) break; last = t; } return t; };
+      // When the listing has both links, the conditions panel is read first and
+      // closed; the sellers panel is read after it and stays open for the picture.
+      if (window.__wlbForcePanel && condBtn() && sellersBtn()) {
+        try {
+          const cb = condBtn();
+          const href = cb.tagName === "A" ? cb.getAttribute("href") || "" : "";
+          if (!href || href.startsWith("#") || window.__wlbClickLink) {
+            cb.click();
+            const ct = await settle();
+            for (const o of parse(ct)) found.push({ ...o, condition: o.condition || "Other condition" });
+            try { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); } catch {}
+            try { (panelRoot()?.querySelector('button[aria-label*="Close" i]') || document.querySelector('[role="dialog"] button[aria-label*="Close" i]'))?.click(); } catch {}
+            for (let i = 0; i < 8 && panelText(); i++) await new Promise((r) => setTimeout(r, 250));
+          }
+        } catch (e) { /* the sellers panel is still read */ }
+      }
+      const findBtn = () => sellersBtn() || condBtn();
       let btn = findBtn();
       // Walmart renders the sellers module lazily, once it scrolls into view:
       // walk down the page until the link shows up (hidden worker only — the
