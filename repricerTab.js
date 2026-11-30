@@ -388,7 +388,7 @@ $("rSendOk").addEventListener("click", async () => {
       actAdd({ type: "push", sku: sending.length === 1 ? sending[0].sku : `${sending.length} skus`, text: `not sent: ${res?.error || "unknown error"}`, result: "PROBLEM" });
       renderRTray(); return;
     }
-    for (const c of sending) actAdd({ id: `${res.feedId}|${rKey(c.sku)}`, type: "push", sku: c.sku, text: rDescribe(c), result: "WAITING" });
+    for (const c of sending) actAdd({ id: `${res.feedId}|${rKey(c.sku)}`, type: "push", sku: c.sku, text: actChange(c, rBase(c.sku)), result: "WAITING" });
     const at = Date.now();
     for (const c of sending) rSent[rKey(c.sku)] = { change: c, feedId: res.feedId, at };
     rSave();

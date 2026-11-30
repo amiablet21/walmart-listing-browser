@@ -756,6 +756,12 @@ function actAdd(e) {
   localStorage.setItem("activity", JSON.stringify(act));
   renderActivity();
 }
+function actChange(c, b) {
+  if (!c.strategy) return `Taken off ${b.strategy || "its strategy"}`;
+  const arrow = (name, was, now) => (was != null && Math.abs(was - now) >= 0.005 ? `${name} ${fmt(was)} → ${fmt(now)}` : was == null ? `${name} ${fmt(now)}` : "");
+  const moved = b.strategy.toLowerCase() !== c.strategy.toLowerCase() ? `${b.strategy ? "Moved to" : "Added to"} ${c.strategy}` : "";
+  return [moved, arrow("Min", b.min, c.min), arrow("Max", b.max, c.max)].filter(Boolean).join(" · ") || "No change";
+}
 function actToggle() {
   actOpen = !actOpen;
   localStorage.setItem("actOpen", actOpen ? "1" : "0");
@@ -766,11 +772,12 @@ function renderActivity() {
   if (!el) return;
   const fresh = act.filter((x) => (x.changedAt || x.at) > actSeen).length;
   const live = rpOn() && rFlow ? `<span class="m-spin"></span><span class="act-live">${esc(rFlow.text)}</span>` : "";
-  const line = (x) => `<div class="act-ln${x.sku && x.type === "push" ? " go" : ""}" data-sku="${esc(x.type === "push" ? x.sku || "" : "")}"><span class="t">${esc(when(x.at))}</span><span class="ty">${esc(String(x.type || "").toUpperCase())}</span><b>${esc(x.sku || "")}</b><span class="tx" title="${esc(x.text || "")}">${esc(x.text || "")}${x.note ? " · " + esc(x.note) : ""}</span><span class="rs"><span class="m-st ${actKind(x.result || "")}">${esc(x.result || "")}</span></span></div>`;
+  const ICON = { w: "✓", a: "…", l: "!", n: "i" };
+  const line = (x) => `<div class="act-ln${x.sku && x.type === "push" ? " go" : ""}" data-sku="${esc(x.type === "push" ? x.sku || "" : "")}"><span class="act-ic ${actKind(x.result || "")}">${ICON[actKind(x.result || "")]}</span><span class="t">${esc(when(x.at))}</span><span class="ty">${esc(String(x.type || ""))}</span><b>${esc(x.sku || "")}</b><span class="tx" title="${esc(x.text || "")}">${esc(x.text || "")}${x.note ? " · " + esc(x.note) : ""}</span><span class="rs"><span class="m-st ${actKind(x.result || "")}">${esc(String(x.result || "").toLowerCase())}</span></span></div>`;
   if (!actOpen) {
     const top = act[0];
     el.className = "m-act closed";
-    el.innerHTML = `<div class="m-ph act-h" id="actHead" title="Open the activity log (A)"><span>▸ Activity</span>${live || (top ? `<span class="m-st ${actKind(top.result || "")}">${esc(top.result || "")}</span><span class="act-last">${esc(when(top.at))} · ${esc(top.type)}${top.sku ? " · " + esc(top.sku) : ""} · ${esc(top.text || "")}</span>` : `<span class="act-last">nothing yet</span>`)}<span class="r">${fresh ? `${fresh} new · ` : ""}click to open</span></div>`;
+    el.innerHTML = `<div class="act-card"><div class="m-ph act-h" id="actHead" title="Open the activity log (A)"><span class="act-t"><i class="act-chev">▸</i>Activity</span>${live || (top ? `<span class="m-st ${actKind(top.result || "")}">${esc(String(top.result || "").toLowerCase())}</span><span class="act-last">${esc(when(top.at))} · ${esc(top.type)}${top.sku ? " · " + esc(top.sku) : ""} · ${esc(top.text || "")}</span>` : `<span class="act-last">nothing yet</span>`)}<span class="r">${fresh ? `<b class="act-new">${fresh} new</b>` : ""}<span class="act-hint">Show</span></span></div></div>`;
     return;
   }
   // open: everything shown counts as seen
@@ -778,8 +785,9 @@ function renderActivity() {
   const shown = act.filter((x) => actFilter === "all" || (actFilter === "push" && x.type === "push") || (actFilter === "scan" && x.type === "scan") || (actFilter === "problem" && actKind(x.result || "") === "l"));
   const f = (k, label) => `<button type="button" class="act-f${actFilter === k ? " on" : ""}" data-af="${k}">${label}</button>`;
   el.className = "m-act";
-  el.innerHTML = `<div class="m-ph act-h" id="actHead" title="Collapse the activity log (A)"><span>▾ Activity</span>${f("all", "all")}${f("push", "pushes")}${f("scan", "scans")}${f("problem", "problems")}${live}<span class="r">${act.length ? `<button type="button" class="d-lk" id="actClear">clear</button>` : ""}</span></div>
-    <div class="act-lines">${shown.length ? shown.map(line).join("") : `<div class="act-none">${act.length ? "Nothing of this kind yet." : "Nothing yet. Pushes, scans and imports will show up here."}</div>`}</div>`;
+  el.innerHTML = `<div class="act-card"><div class="m-ph act-h" id="actHead" title="Collapse the activity log (A)"><span class="act-t"><i class="act-chev">▾</i>Activity</span>${f("all", "All")}${f("push", "Pushes")}${f("scan", "Scans")}${f("problem", "Problems")}${live}<span class="r">${act.length ? `<button type="button" class="act-lk" id="actClear">Clear</button>` : ""}<span class="act-hint">Hide</span></span></div>
+    <div class="act-cols"><span></span><span>When</span><span>Type</span><span>SKU</span><span>What changed</span><span class="rs">Result</span></div>
+    <div class="act-lines">${shown.length ? shown.map(line).join("") : `<div class="act-none">${act.length ? "Nothing of this kind yet." : "Nothing yet. Pushes, scans and imports will show up here."}</div>`}</div></div>`;
 }
 $("mActivity").addEventListener("click", (e) => {
   const f = e.target.closest("[data-af]");

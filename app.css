@@ -1312,3 +1312,57 @@ body.term #market .m-menu-pop { border-color: #1F45C4; box-shadow: 0 8px 24px rg
 body.term #market .m-head-actions .m-menu-pop button { color: #0E1B3D; border: 0; background: none; min-height: 28px; font-weight: 400; }
 body.term #market .m-head-actions .m-menu-pop button:hover { background: #EEF3FF; }
 body.term #market .m-menu-pop hr { border-top-color: #C9D6FF; }
+
+/* ---- the activity log, in the app's own style: a card like the others ---- */
+#market .m-act { height: 232px; padding: 0 22px 12px; background: #F4F6FB; border-top: 0; }
+#market .m-act.closed { height: auto; }
+#market .act-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid #E3E8F2; border-radius: 14px; overflow: hidden; }
+#market .m-act .act-h { padding: 11px 18px; gap: 16px; border-bottom: 1px solid #EEF1F7; }
+#market .m-act.closed .act-h { border-bottom: 0; }
+#market .m-act .act-h:hover { background: #FAFBFD; }
+#market .act-t { font-size: 14px; font-weight: 600; color: #101936; display: inline-flex; align-items: center; gap: 7px; }
+#market .act-chev { font-style: normal; font-size: 11px; color: #6B7693; }
+#market .act-f { font-size: 13px; padding: 3px 0; }
+#market .m-act .act-h .r { display: inline-flex; align-items: center; gap: 14px; }
+#market .act-lk, #market .act-hint { font: inherit; font-size: 12.5px; font-weight: 600; color: #2450D8; background: none; border: 0; padding: 0; cursor: pointer; }
+#market .act-lk:hover, #market .m-act .act-h:hover .act-hint { text-decoration: underline; }
+#market .act-new { font-size: 11px; font-weight: 600; color: #fff; background: #D14343; border-radius: 9px; padding: 1px 7px; }
+#market .act-cols, #market .act-ln { display: grid; grid-template-columns: 26px 92px 64px 250px minmax(0, 1fr) 110px; gap: 12px; align-items: center; }
+#market .act-cols { flex: none; padding: 7px 18px; background: #FAFBFD; border-bottom: 1px solid #EEF1F7; font-size: 12px; font-weight: 600; color: #6B7693; }
+#market .act-cols .rs { text-align: right; }
+#market .act-lines { padding: 0; }
+#market .act-ln { padding: 7px 18px; border-bottom: 1px solid #F3F5FA; font-size: 13px; }
+#market .act-ln:last-child { border-bottom: 0; }
+#market .act-ln.go:hover { background: #FAFBFD; }
+#market .act-ic { width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+#market .act-ic.w { background: #E4F6EC; color: #17794F; } #market .act-ic.a { background: #FFF1C2; color: #6B5300; } #market .act-ic.l { background: #FDECE8; color: #B4321F; } #market .act-ic.n { background: #E9EFFF; color: #2450D8; }
+#market .act-ln .ty { color: #6B7693; font-weight: 400; font-size: 12.5px; text-transform: capitalize; }
+#market .act-ln .rs { min-width: 0; }
+#market .act-ln .rs .m-st { text-transform: capitalize; }
+#market .act-none { padding: 14px 18px; }
+#market .act-last { font-size: 13px; }
+/* terminal view keeps its flat log */
+body.term #market .m-act { height: 208px; padding: 0; background: #fff; }
+body.term #market .m-act.closed { height: auto; }
+body.term #market .act-card { border: 0; }
+body.term #market .m-act .act-h { padding: 6px 14px; gap: 14px; border-bottom: 1px solid #C9D6FF; }
+body.term #market .m-act.closed .act-h { border-bottom: 0; }
+body.term #market .m-act .act-h:hover { background: #EEF3FF; }
+body.term #market .act-t { font-size: inherit; color: #1F45C4; }
+body.term #market .act-chev { color: #1F45C4; }
+body.term #market .act-f { font-size: inherit; padding: 0; }
+body.term #market .act-lk, body.term #market .act-hint { color: #1F45C4; font-weight: 400; text-decoration: underline; text-transform: lowercase; font-size: inherit; }
+body.term #market .act-new { background: #C2321F; }
+body.term #market .act-cols { display: none; }
+body.term #market .act-lines { padding: 5px 14px 8px; }
+body.term #market .act-ln { grid-template-columns: 96px 70px 260px minmax(0, 1fr) 110px; gap: 10px; padding: 2px 0; border-bottom: 0; }
+body.term #market .act-ln.go:hover { background: none; }
+body.term #market .act-ic { display: none; }
+body.term #market .act-ln .ty { color: #1F45C4; text-transform: uppercase; font-size: inherit; }
+body.term #market .act-ln .rs .m-st { text-transform: uppercase; }
+body.term #market .act-none { padding: 6px 0; }
+#market .m-act { padding-top: 12px; border-top: 1px solid #E3E8F2; }
+#market .act-f { border-radius: 0; }
+#market .m-act .m-st { text-transform: capitalize; }
+body.term #market .m-act { padding-top: 0; border-top: 0; }
+body.term #market .m-act .m-st { text-transform: uppercase; }
