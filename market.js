@@ -673,14 +673,13 @@ function renderPanel() {
         <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">Re-check</button>
         <button type="button" class="d-lk" id="mDiag" title="Copy diagnostics for this listing (to send when something looks wrong)">Diagnostics</button></span></div>
     </div>
-    ${lwRow(it.sku) ? "" : groupLine}
+    ${groupLine}
     <div class="d-two">
       <div class="d-col">
         <div class="m-card d-sell">
           <div class="d-card-head"><h4>Sellers</h4>${f.oos ? `<span class="m-st n">Out of stock</span>` : ""}<span class="m-muted">${f.sellers.length ? `${f.sellers.length} seller${f.sellers.length === 1 ? "" : "s"}` : ""}</span></div>
           ${sellBody}${sellersNote}${raiseHtml}
         </div>
-        ${lwProductCard(it)}
         <div class="m-card d-amz">
           <div class="d-card-head"><h4>Amazon</h4><span class="m-muted">${list.length ? `${list.length} listing${list.length === 1 ? "" : "s"} linked` : "no listings linked"}${sibs.length ? ` · shared by ${sibs.length + 1} Walmart SKUs` : ""}</span></div>
           ${amzHtml}
@@ -696,7 +695,6 @@ function renderPanel() {
       </div>
       <div class="d-col">
         <div class="m-card d-rp" id="mRpCard"></div>
-        <div class="m-card d-lw" id="mLwCard">${lwStockCard(it)}</div>
         <div class="m-card d-incbox"><div class="d-card-head"><h4>Incentive</h4></div><div class="d-inc">${incHtml}</div></div>
         ${mStoreEditing
           ? `<div class="m-store editing"><span class="m-muted">Your store on Walmart:</span><input id="mStoreInput" type="text" value="${esc(myStore)}" placeholder="Exactly as Walmart shows it" aria-label="Your store name on Walmart" /><span class="m-edit-actions"><button id="mStoreSave" class="primary">Save</button><button id="mStoreCancel">Cancel</button></span></div>`
@@ -939,89 +937,14 @@ function renderRpCard() {
     body = `<div class="d-kv"><label for="mRpS">strategy</label><input class="d-in" id="mRpS" list="mRpStrategies" value="${esc(v.strategy)}" placeholder="No strategy" />
       <label for="mRpMin">min</label><input class="d-in num" id="mRpMin" inputmode="decimal" value="${esc(v.min)}" />
       <label for="mRpMax">max</label><input class="d-in num" id="mRpMax" inputmode="decimal" value="${esc(v.max)}" /></div>
-      <datalist id="mRpStrategies">${names.map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>
-      <div id="mRpProfit" class="d-pf"></div>`;
+      <datalist id="mRpStrategies">${names.map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
   }
   box.innerHTML = `<div class="d-card-head"><h4>Repricer</h4></div><div class="d-rp-body">${body}<div id="mRpFoot"></div></div>`;
   box.querySelectorAll(".d-in").forEach((el) => {
     el.addEventListener("input", rpEdit);
     el.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") el.blur(); });
   });
-  renderRpProfit(true);
   renderRpFoot();
-}
-
-// ---- profit at your min and max ---------------------------------------------------------------
-// price × (1 − incentive commission %) − cost − shipping: the sheet's own Profit
-// math. The cost is the shared folder's (else the sheet's Cost column). A cost
-// typed into the box is only for checking something: it lives in this variable
-// until the app closes and is written nowhere. The same goes for a fee typed
-// into its box: the sheet's commission columns are never touched.
-const tryCost = {}, tryFee = {};
-function profitFacts(i) {
-  const it = items[i];
-  if (!it) return null;
-  const key = lwKey(it.sku);
-  const num = (f) => { const n = Number(safe(i, f)); return Number.isFinite(n) ? n : null; };
-  const folder = lwCost(it.sku), sheet = num("cost");
-  const real = folder != null ? folder : sheet > 0 ? sheet : null;
-  const tried = tryCost[key] != null ? tryCost[key] : null;
-  const cost = tried != null ? tried : real;
-  const inc = num("incCom"), reg = num("regCom");
-  const realCom = inc != null && inc >= 0 ? inc : reg != null && reg >= 0 ? reg : 0;
-  const triedCom = tryFee[key] != null ? tryFee[key] : null;
-  const com = triedCom != null ? triedCom : realCom;
-  const ship = Math.max(0, num("shipping") || 0);
-  return { key, cost, real, tried, com, realCom, triedCom, ship, from: folder != null ? "the shared folder" : "the sheet's Cost column",
-    at: (p) => (cost == null || !(p > 0) ? null : Math.round((p * (1 - com / 100) - cost - ship) * 100) / 100) };
-}
-// full: draw the cost box too (never while it is being typed in)
-function renderRpProfit(full) {
-  const box = $("mRpProfit");
-  if (!box) return;
-  const pf = profitFacts(mSelected);
-  if (!pf) { box.innerHTML = ""; return; }
-  if (full || !$("mRpCost")) {
-    box.innerHTML = `<div class="d-pf-head"><span>Profit per unit</span><span class="d-pf-cost"><label for="mRpCost">cost</label><input class="d-in num" id="mRpCost" inputmode="decimal" value="${pf.cost != null ? money(pf.cost) : ""}" placeholder="type a cost" title="Type another cost to check something. Nothing is saved or changed." /><label for="mRpFee">fee</label><input class="d-in num fee" id="mRpFee" inputmode="decimal" value="${Math.round(pf.com * 100) / 100}" title="Walmart's commission during the incentive${pf.ship ? `, plus ${fmt(pf.ship)} shipping` : ""}. Type another % to check something. The sheet is not changed." /><span class="m-muted">%</span></span></div><div id="mRpPfLines"></div>`;
-    const inp = $("mRpCost"), fee = $("mRpFee");
-    const undo = () => { delete tryCost[pf.key]; delete tryFee[pf.key]; renderRpProfit(true); };
-    inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") inp.blur(); if (e.key === "Escape") undo(); });
-    fee.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") fee.blur(); if (e.key === "Escape") undo(); });
-    fee.addEventListener("input", () => {
-      const now = profitFacts(mSelected);
-      const t = fee.value.replace(/[%\s]/g, ""), n = t === "" ? null : Number(t);
-      if (n == null || !Number.isFinite(n) || n < 0 || n >= 100 || Math.abs(n - now.realCom) < 0.005) delete tryFee[now.key];
-      else tryFee[now.key] = Math.round(n * 100) / 100;
-      renderRpProfit(false);
-    });
-    inp.addEventListener("input", () => {
-      const now = profitFacts(mSelected);
-      const s = inp.value.replace(/[$,\s]/g, ""), n = s === "" ? null : Number(s);
-      if (n == null || !Number.isFinite(n) || n < 0 || (now.real != null && Math.abs(n - now.real) < 0.005)) delete tryCost[now.key];
-      else tryCost[now.key] = Math.round(n * 100) / 100;
-      renderRpProfit(false);
-    });
-  }
-  const now = profitFacts(mSelected);
-  const val = (id) => { const el = $(id); if (!el) return null; const n = Number(String(el.value).replace(/[$,\s]/g, "")); return Number.isFinite(n) && n > 0 ? n : null; };
-  const rows = [["At your min", val("mRpMin")], ["At your max", val("mRpMax")]].filter((r) => r[1] != null);
-  $("mRpCost").classList.toggle("c", now.tried != null);
-  $("mRpFee").classList.toggle("c", now.triedCom != null);
-  let html;
-  if (now.cost == null) html = `<div class="d-pf-none">No cost saved for this SKU. Type one to see the profit.</div>`;
-  else if (!rows.length) html = `<div class="d-pf-none">Type a min or a max to see the profit.</div>`;
-  else {
-    html = rows.map(([label, price]) => {
-      const p = now.at(price), pct = Math.round((p / price) * 1000) / 10;
-      return `<div class="d-pf-line${p < 0 ? " bad" : ""}"><span>${label} · ${fmt(price)}</span><b>${p < 0 ? "− " + fmt(-p) : fmt(p)} · ${pct}%</b></div>`;
-    }).join("");
-    const pMin = rows[0][0] === "At your min" ? now.at(rows[0][1]) : null;
-    if (pMin != null && pMin < 0) html += `<div class="d-pf-warn">At this min you'd lose ${fmt(-pMin)} on each one.</div>`;
-  }
-  const trying = [now.tried != null ? `cost ${fmt(now.tried)}${now.real != null ? ` (was ${fmt(now.real)})` : ""}` : "", now.triedCom != null ? `fee ${now.triedCom}% (was ${Math.round(now.realCom * 100) / 100}%)` : ""].filter(Boolean);
-  if (trying.length) html += `<div class="d-pf-try"><span>Trying ${trying.join(" and ")}. Nothing is saved.</span><button type="button" class="linkish" id="mRpCostReset">Reset</button></div>`;
-  $("mRpPfLines").innerHTML = html;
-  $("mRpCostReset")?.addEventListener("click", () => { delete tryCost[now.key]; delete tryFee[now.key]; renderRpProfit(true); });
 }
 function rpEdit() {
   const sku = rpSku(), k = rKey(sku), b = rBase(sku);
@@ -1031,7 +954,6 @@ function rpEdit() {
   delete rSent[k]; // typing over a sent change makes it a new one
   if (!rList.some((x) => rKey(x) === k)) rList.push(sku);
   rSave();
-  renderRpProfit(false);
   renderRpFoot();
 }
 function renderRpFoot() {

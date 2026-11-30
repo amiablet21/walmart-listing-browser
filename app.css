@@ -1667,39 +1667,6 @@ body.term .set-card .set-foot button.set-ghost:hover { background: #DCE5FB; }
 body.term .set-card .set-foot button.primary { background: #1F45C4; border-color: #1F45C4; }
 body.term .set-card .status { padding: 0 16px 10px; }
 
-/* SKU panel: Stock & sales, and the Linnworks item's other Walmart listings */
-#market .d-lw .d-big, #market .d-lw .d-sold { display: flex; }
-#market .d-lw .d-big > div, #market .d-lw .d-sold > div { flex: 1 1 0; min-width: 0; padding: 10px 16px; }
-#market .d-lw small { display: block; font-size: 11.5px; color: #6B7693; white-space: nowrap; }
-#market .d-lw .d-big b { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
-#market .d-lw .d-sold { border-top: 1px solid #EEF1F7; } #market .d-lw .d-sold > div + div { border-left: 1px solid #EEF1F7; }
-#market .d-lw .d-sold b { font-size: 16px; font-weight: 600; }
-#market .d-lw-line { display: flex; justify-content: space-between; gap: 10px; padding: 8px 16px; border-top: 1px solid #EEF1F7; font-size: 12.5px; color: #6B7693; }
-#market .d-lw-line b { color: #101936; white-space: nowrap; }
-#market .d-lw-empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; font-size: 13px; color: #6B7693; }
-#market .d-prod .d-card-head b { color: #101936; }
-#market .d-list tr.go { cursor: pointer; } #market .d-list tr.go:hover td { background: #F7F9FE; }
-#market .d-list td .m-st { margin: 0; }
-body.term #market .d-lw .d-big > div, body.term #market .d-lw .d-sold > div { padding: 8px 14px; }
-body.term #market .d-lw small { color: #7482A6; }
-body.term #market .d-lw .d-sold, body.term #market .d-lw-line { border-top-color: #DCE5FB; } body.term #market .d-lw .d-sold > div + div { border-left-color: #DCE5FB; }
-body.term #market .d-lw-line, body.term #market .d-lw-empty { padding-left: 14px; padding-right: 14px; color: #7482A6; }
-body.term #market .d-list tr.go:hover td { background: #F5F8FF; }
-/* Connections box */
-.modal.set-card.conn-card { width: min(520px, 94vw); }
-.set-form { display: flex; flex-direction: column; gap: 8px; padding: 4px 24px 14px; }
-.set-form label { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #6B7693; }
-.set-form label span { flex: none; width: 130px; }
-.set-form input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 13px; padding: 6px 9px; border: 1px solid #D5DCEA; border-radius: 7px; background: #fff; color: #101936; }
-.set-form input:focus { outline: none; border-color: #2450D8; box-shadow: 0 0 0 3px rgba(36, 80, 216, .18); }
-.set-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 2px; }
-.set-test { margin-right: auto; font-size: 12.5px; color: #6B7693; } .set-test.ok { color: #17794F; } .set-test.bad, .set-bad { color: #C4321F; }
-.set-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #17794F; margin-right: 6px; }
-.set-card .set-text .m-reading { display: inline-flex; align-items: center; gap: 6px; }
-body.term .set-form { padding: 2px 16px 12px; } body.term .set-form label { color: #7482A6; }
-body.term .set-form input { border-radius: 0; border-color: #C9D5F5; } body.term .set-form input:focus { border-color: #1F45C4; box-shadow: 0 0 0 2px rgba(31, 69, 196, .2); }
-body.term .set-dot { border-radius: 0; }
-
 /* The sheet's right-hand pane showing the selected row's Market scan */
 body.pane-mkt #market { display: flex; flex-direction: column; position: fixed; z-index: 4; min-width: 0; overflow: hidden; background: #F4F6FB; color: #101936; font-size: 13.5px; }
 body.term.pane-mkt #market { background: #fff; color: #0E1B3D; font-variant-numeric: tabular-nums; }
@@ -1710,32 +1677,9 @@ body.term.pane-mkt #market .m-panel { padding: 12px 14px 16px; }
 body.pane-mkt-narrow #market .d-two { grid-template-columns: minmax(0, 1fr); }
 body.pane-mkt #zoomOut, body.pane-mkt #zoomIn { display: none; }
 body.pane-mkt.resizing #market { pointer-events: none; }
-/* in a narrow pane everything is one column: sellers, then the repricer and stock, then the rest */
+/* in a narrow pane everything is one column: sellers, then the repricer, then the rest */
 body.pane-mkt-narrow #market .d-two { gap: 14px; }
 body.pane-mkt-narrow #market .d-col { display: contents; }
-body.pane-mkt-narrow #market .d-sell { order: 1; } body.pane-mkt-narrow #market .d-rp { order: 2; } body.pane-mkt-narrow #market .d-lw { order: 3; }
-body.pane-mkt-narrow #market .d-prod { order: 4; } body.pane-mkt-narrow #market .d-incbox { order: 5; } body.pane-mkt-narrow #market .d-amz { order: 6; }
+body.pane-mkt-narrow #market .d-sell { order: 1; } body.pane-mkt-narrow #market .d-rp { order: 2; }
+body.pane-mkt-narrow #market .d-incbox { order: 5; } body.pane-mkt-narrow #market .d-amz { order: 6; }
 body.pane-mkt-narrow #market .m-notes { order: 7; } body.pane-mkt-narrow #market .m-store { order: 8; }
-
-/* Repricer box: profit at your min and max, with a cost you can change just to check something */
-#market .d-pf { grid-column: 1 / -1; margin-top: 10px; border-top: 1px solid #EEF1F7; }
-#market .d-pf-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0 5px; font-size: 11.5px; font-weight: 600; color: #6B7693; text-transform: uppercase; letter-spacing: .03em; }
-#market .d-pf-cost { display: inline-flex; align-items: center; gap: 7px; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12.5px; }
-#market #mPanel .d-pf-cost input.d-in { width: 86px; padding: 4px 8px; font-size: 13px; text-align: right; }
-#market .d-pf-line { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid #F3F5FA; color: #6B7693; }
-#market .d-pf-line b { color: #17794F; font-weight: 600; white-space: nowrap; }
-#market .d-pf-line.bad b { color: #C4321F; }
-#market .d-pf-none { padding: 6px 0 2px; color: #6B7693; font-size: 12.5px; }
-#market .d-pf-warn { margin-top: 6px; padding: 7px 10px; border-radius: 8px; background: #FDECEA; color: #C4321F; font-weight: 600; font-size: 12.5px; }
-#market .d-pf-try { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: #FFF6DD; color: #7A5A00; font-size: 12.5px; }
-#market #mPanel .d-pf-try button.linkish { border: 0; background: none; padding: 0; min-height: 0; color: #2450D8; font-weight: 600; text-decoration: underline; }
-body.term #market .d-pf { border-top-color: #DCE5FB; }
-body.term #market .d-pf-head { color: #7482A6; }
-body.term #market .d-pf-line { border-top-color: #EEF1F7; color: #7482A6; }
-body.term #market .d-pf-warn, body.term #market .d-pf-try { border-radius: 0; }
-body.term #market #mPanel .d-pf-try button.linkish { color: #1F45C4; text-transform: lowercase; }
-#market #mPanel .d-pf-cost input.d-in.fee { width: 52px; }
-#market .d-pf-cost label + input + label { margin-left: 6px; }
-#market .d-pf-head > span:first-child { white-space: nowrap; }
-#market .d-pf-cost { gap: 6px; white-space: nowrap; }
-#market #mPanel .d-pf-cost input.d-in { width: 76px; } #market #mPanel .d-pf-cost input.d-in.fee { width: 44px; }

@@ -1337,134 +1337,6 @@ async function compRead({ name, url } = {}) {
   return { ok: true, key, read: items.length, skipped, robot, stopped, pages: n, ...d };
 }
 
-// ---- Linnworks and the shared Drive folder: stock, sales, cost ----------------
-// Read-only. The three Linnworks keys live in userData/linnworks.json (the
-// secret and the token encrypted like the Walmart secret); what was read is
-// kept in userData/linnworks-data.json so the app opens with numbers at once.
-const { LinnworksReader, syncLinnworks, buildView } = require("./linnworks");
-const LW_EVERY_MS = 5 * 60 * 1000;   // the read is three quick queries
-let lwFile = null, lwDataFile = null, lwData = null, lwBusy = false;
-const lwState = { text: "", error: "" };
-const loadLw = () => { try { return JSON.parse(fs.readFileSync(lwFile, "utf8")) || {}; } catch { return {}; } };
-function saveLw(patch) {
-  const next = { ...loadLw() };
-  if (typeof patch?.appId === "string" && patch.appId.trim()) next.appId = patch.appId.trim();
-  if (typeof patch?.secret === "string" && patch.secret.trim()) next.secret = encryptSecret(patch.secret.trim());
-  if (typeof patch?.token === "string" && patch.token.trim()) next.token = encryptSecret(patch.token.trim());
-  if (patch?.clearKeys) { next.appId = ""; next.secret = ""; next.token = ""; lwData = null; try { fs.unlinkSync(lwDataFile); } catch { /* none kept */ } }
-  if (patch?.folder !== undefined) next.folder = patch.folder ? String(patch.folder) : "";
-  try { fs.writeFileSync(lwFile, JSON.stringify(next, null, 2)); } catch (e) { console.error("Failed to save Linnworks settings:", e); }
-  return lwPublic();
-}
-function lwCreds(override) {
-  const c = loadLw();
-  return { appId: override?.appId?.trim() || c.appId || "", secret: override?.secret?.trim() || decryptSecret(c.secret), token: override?.token?.trim() || decryptSecret(c.token) };
-}
-const lwReady = () => { const c = lwCreds(); return !!(c.appId && c.secret && c.token); };
-function lwLoadData() {
-  if (lwData) return lwData;
-  try { lwData = JSON.parse(fs.readFileSync(lwDataFile, "utf8")) || null; } catch { lwData = null; }
-  return lwData;
-}
-// The shared folder (DWS Stock's "returns-sync" on Google Drive): the one picked, else found by itself.
-function driveCandidates() {
-  const out = [], home = os.homedir();
-  if (process.platform === "win32") {
-    for (const d of "GHIJKLMNOPQRSTUVWXYZDEF") { out.push(`${d}:\\My Drive\\returns-sync`, `${d}:\\returns-sync`); }
-    out.push(path.join(home, "Google Drive", "returns-sync"), path.join(home, "My Drive", "returns-sync"));
-  } else {
-    try { for (const n of fs.readdirSync(path.join(home, "Library", "CloudStorage"))) if (/^GoogleDrive/i.test(n)) out.push(path.join(home, "Library", "CloudStorage", n, "My Drive", "returns-sync")); } catch { /* no cloud storage folder */ }
-    out.push("/Volumes/GoogleDrive/My Drive/returns-sync", path.join(home, "Google Drive", "My Drive", "returns-sync"), path.join(home, "Google Drive", "returns-sync"));
-  }
-  return out;
-}
-let driveAuto = { at: 0, dir: "" };
-function driveFolder() {
-  const picked = loadLw().folder;
-  if (picked) { try { if (fs.statSync(picked).isDirectory()) return { dir: picked, auto: false }; } catch { /* gone: look for it */ } }
-  if (Date.now() - driveAuto.at > 60000) {
-    driveAuto = { at: Date.now(), dir: "" };
-    for (const d of driveCandidates()) { try { if (fs.statSync(d).isDirectory()) { driveAuto.dir = d; break; } } catch { /* not there */ } }
-  }
-  return { dir: driveAuto.dir, auto: !!driveAuto.dir };
-}
-// Costs: every computer appends to its own costs-<NAME>.jsonl; the newest line for a SKU wins.
-let costCache = { key: "", map: {} };
-function readCosts() {
-  const { dir } = driveFolder();
-  if (!dir) return {};
-  let files = [];
-  try { files = fs.readdirSync(dir).filter((n) => /^costs-.*\.jsonl$/i.test(n)).sort(); } catch { return {}; }
-  let key = dir;
-  const stats = [];
-  for (const n of files) { try { const st = fs.statSync(path.join(dir, n)); stats.push(n); key += `|${n}:${st.size}:${st.mtimeMs}`; } catch { /* still syncing */ } }
-  if (key === costCache.key) return costCache.map;
-  const best = {};
-  for (const n of stats) {
-    let text = "";
-    try { text = fs.readFileSync(path.join(dir, n), "utf8"); } catch { continue; }
-    for (const line of text.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      let r = null;
-      try { r = JSON.parse(line); } catch { continue; }
-      const sku = String(r?.sku ?? "").trim().toUpperCase();
-      if (!sku) continue;
-      const at = String(r.updated_at || "");
-      if (!best[sku] || at >= best[sku].at) best[sku] = { at, cost: Math.max(0, Number(r.cost) || 0) };
-    }
-  }
-  const map = {};
-  for (const [k, v] of Object.entries(best)) if (v.cost > 0) map[k] = v.cost;
-  costCache = { key, map };
-  return map;
-}
-function lwPublic() {
-  const d = lwLoadData(), f = driveFolder();
-  return { hasKeys: lwReady(), busy: lwBusy, text: lwState.text, error: lwState.error, at: d?.at || 0,
-    items: d?.items ? Object.keys(d.items).length : 0, listings: d?.listings?.length || 0,
-    folder: f.dir, folderAuto: f.auto, costs: Object.keys(readCosts()).length, walmart: !!(loadApiSettings().clientId && decryptSecret(loadApiSettings().secret)) };
-}
-// What the renderer shows, by Walmart SKU.
-function lwView() {
-  const d = lwLoadData();
-  const v = buildView(d, { location: loadLw().location || "" });
-  const costs = readCosts(), wfs = d?.wfs || {};
-  const key = (s) => String(s ?? "").trim().toUpperCase();
-  for (const [k, x] of Object.entries(v.bySku)) {
-    x.cost = costs[key(x.lwSku)] ?? null;
-    // a listing Walmart holds stock records for is a WFS listing (Linnworks doesn't say)
-    x.wfsQty = wfs[k] || null;
-    x.wfs = !!wfs[k];
-    x.listings = x.listings.map((l) => ({ ...l, wfs: !!wfs[key(l.sku)], wfsQty: wfs[key(l.sku)] || null }));
-  }
-  return { bySku: v.bySku, costs, warehouse: v.warehouse, at: v.at, status: lwPublic() };
-}
-async function lwSync() {
-  if (lwBusy || !lwReady()) return lwPublic();
-  lwBusy = true; lwState.error = "";
-  const say = (t) => { lwState.text = t; try { win?.webContents.send("lw:progress", t); } catch { /* window gone */ } };
-  try {
-    const prev = lwLoadData();
-    const data = await syncLinnworks(new LinnworksReader(lwCreds()), prev, { onProgress: say });
-    data.wfs = prev?.wfs || {};
-    // WFS stock straight from Walmart (Linnworks' own WFS number flips between listings)
-    try { if (lwPublic().walmart) { say("Reading WFS stock from Walmart…"); data.wfs = await makeClient().wfsInventory(); } } catch { /* the last WFS numbers stand */ }
-    lwData = data;
-    try { fs.writeFileSync(lwDataFile, JSON.stringify(data)); } catch (e) { console.error("Failed to save Linnworks data:", e); }
-  } catch (e) { lwState.error = e?.message || String(e); }
-  finally { lwBusy = false; lwState.text = ""; try { win?.webContents.send("lw:updated"); } catch { /* window gone */ } }
-  return lwPublic();
-}
-async function lwTest(override) {
-  try { await new LinnworksReader(lwCreds(override)).auth(); return { ok: true }; }
-  catch (e) { return { error: e?.message || String(e) }; }
-}
-async function lwPickFolder() {
-  const r = await dialog.showOpenDialog(win, { title: "Pick the shared DWS Stock folder (returns-sync)", properties: ["openDirectory"], defaultPath: driveFolder().dir || undefined });
-  if (r.canceled || !r.filePaths?.[0]) return lwPublic();
-  return saveLw({ folder: r.filePaths[0] });
-}
-
 // ---- buy box check: settings, screenshots, export ----------------------------
 // Settings live in userData/buybox.json, screenshots in
 // userData/buybox-shots/<scan>/ (one PNG per item), and after every scan the
@@ -2222,8 +2094,6 @@ app.whenReady().then(() => {
   bbxFile = path.join(app.getPath("userData"), "buybox.json");
   incFile = path.join(app.getPath("userData"), "incentives.json");
   rprFile = path.join(app.getPath("userData"), "repricer.json");
-  lwFile = path.join(app.getPath("userData"), "linnworks.json");
-  lwDataFile = path.join(app.getPath("userData"), "linnworks-data.json");
   const savedZoom = loadUi().paneZoom;
   if (Number.isFinite(savedZoom)) paneZoom = Math.min(1.5, Math.max(0.4, savedZoom));
 
@@ -2277,12 +2147,6 @@ app.whenReady().then(() => {
   });
   ipcMain.handle("bbx:showShot", (_e, file) => { const f = shotPath(file); if (f) shell.showItemInFolder(f); return !!f; });
   ipcMain.handle("bbx:openExportFolder", () => { const d = publicBbx().exportFolder; try { fs.mkdirSync(d, { recursive: true }); } catch { /* shown as is */ } return shell.openPath(d); });
-  ipcMain.handle("lw:view", () => lwView());
-  ipcMain.handle("lw:save", (_e, patch) => saveLw(patch));
-  ipcMain.handle("lw:test", (_e, override) => lwTest(override));
-  ipcMain.handle("lw:sync", () => { lwSync(); return lwPublic(); });
-  ipcMain.handle("lw:pickFolder", () => lwPickFolder());
-  ipcMain.handle("lw:openFolder", () => { const d = driveFolder().dir; return d ? shell.openPath(d) : ""; });
   ipcMain.handle("api:getSettings", () => publicApiSettings());
   ipcMain.handle("api:saveSettings", (_e, patch) => saveApiSettings(patch));
   ipcMain.handle("api:test", (_e, override) => testApi(override));
@@ -2308,9 +2172,6 @@ app.whenReady().then(() => {
   createWindow();
   // quiet check shortly after launch, then every few hours while running
   setTimeout(() => checkForUpdates(false), 8000);
-  // stock and sales: read shortly after launch when the last read is old, then every few minutes
-  setTimeout(() => { if (Date.now() - (lwLoadData()?.at || 0) > LW_EVERY_MS) lwSync(); }, 5000);
-  setInterval(() => lwSync(), LW_EVERY_MS);
   setInterval(() => { if (updateState.state !== "downloading" && updateState.state !== "ready") checkForUpdates(false); }, UPDATE_EVERY);
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
