@@ -24,7 +24,9 @@ const SHARED = "*shared";
 let shMin = Math.min(5, Math.max(2, Number(localStorage.getItem("compShMin")) || 2));  // carried by at least this many
 let shOff = new Set((() => { try { return JSON.parse(localStorage.getItem("compShOff") || "[]"); } catch { return []; } })()); // stores left out
 let shSort = "n", shSortUp = false, shPop = null;   // shPop: the open drop-down (min | stores)
-let compQueue = null;                               // "Read all stores" in progress: { left, stop }
+let compQueue = null;                               // stores being read in a row: { left, total, done, stop, state: { key: reading | next | waiting | done | problem } }
+const cPicked = new Set();                          // sellers ticked to be read in a row (until the app closes)
+let cPickNote = "";                                 // how the last run of several stores ended
 
 // Sellers met in your scans (with how often they are on your listings and how
 // often they beat you there), plus any added by link.
@@ -66,18 +68,27 @@ function renderCompetitors() {
   const shown = sellers.filter((s) => !q || s.name.toLowerCase().includes(q));
   $("cCount").textContent = sellers.length ? `${shown.length} of ${sellers.length}` : "";
   const nStores = sharedStores().length;
-  const sharedRow = q ? "" : `<div class="c-row c-shared${cSel === SHARED ? " sel" : ""}" data-key="${SHARED}"><div class="m-li"><div class="g"><div class="t"><b>Shared listings</b></div>
+  for (const k of [...cPicked]) if (!sellers.some((s) => s.key === k && s.url)) cPicked.delete(k);
+  const sharedRow = q ? "" : `<div class="c-row c-shared${cSel === SHARED ? " sel" : ""}" data-key="${SHARED}"><span class="c-cb c-pick none"></span><div class="m-li"><div class="g"><div class="t"><b>Shared listings</b></div>
       <div class="s">${nStores ? `Across the ${nStores} store${nStores === 1 ? "" : "s"} you've read` : "Listings several sellers carry"}</div></div>
       <div class="e">${nStores > 1 ? `<b>${sharedRows().all.length}</b><span class="c-sub">items</span>` : ""}</div></div></div>`;
   $("cList").innerHTML = sharedRow + (shown.length ? shown.map((s) => {
     const n = s.read?.items?.length;
-    return `<div class="c-row${s.key === cSel ? " sel" : ""}" data-key="${esc(s.key)}"><div class="m-li"><div class="g"><div class="t"><b>${esc(s.name)}</b></div>
+    const can = !!s.url && s.key !== "walmart.com", on = cPicked.has(s.key);
+    const box = `<span class="c-cb c-pick${on ? " on" : ""}${can ? "" : " off"}" ${can ? `data-pick="${esc(s.key)}"` : ""} title="${can ? "Tick to read several stores in a row" : s.key === "walmart.com" ? "Walmart's own store is too big to read" : "No store link yet. Scan on the Market tab, or add the link below."}">${on ? "✓" : ""}</span>`;
+    const qs = compQueue?.state?.[s.key];
+    const state = compBusy?.key === s.key ? `<span class="m-reading"><span class="m-spin"></span></span>`
+      : qs === "done" ? `<span class="c-q ok">✓ ${n || 0} items</span>` : qs === "problem" ? `<span class="c-q bad">problem</span>`
+      : qs === "next" || qs === "reading" ? `<span class="c-q">next</span>` : qs === "waiting" ? `<span class="c-q">waiting</span>`
+      : n ? `<b>${n}</b><span class="c-sub">items</span>` : `<span class="c-sub">not read</span>`;
+    return `<div class="c-row${s.key === cSel ? " sel" : ""}" data-key="${esc(s.key)}">${box}<div class="m-li"><div class="g"><div class="t"><b>${esc(s.name)}</b></div>
       <div class="s">${s.on ? `On ${s.on} of your listings · beats you on ${s.beats}` : "Added by link"}</div></div>
-      <div class="e">${compBusy?.key === s.key ? `<span class="m-reading"><span class="m-spin"></span></span>` : n ? `<b>${n}</b><span class="c-sub">items</span>` : `<span class="c-sub">not read</span>`}</div></div></div>`;
+      <div class="e">${state}</div></div></div>`;
   }).join("") : `<div class="c-empty">${sellers.length ? "No seller matches." : "No sellers yet. Run a scan on the Market tab, or add a seller by link below."}</div>`);
   $("mLastScan").textContent = compBusy ? `Reading ${compBusy.name} · ${compBusy.text}${compBusy.items ? ` · ${compBusy.items} items` : ""}${compQueue?.left ? ` · ${compQueue.left} more store${compQueue.left === 1 ? "" : "s"} after this` : ""}` : "";
   $("mLastScan").classList.remove("warn");
   $("cStopBtn").classList.toggle("hidden", !compBusy);
+  renderPickBar();
   if (cSel === SHARED) renderSharedPanel(); else renderCompPanel(sellers.find((s) => s.key === cSel) || null);
 }
 
@@ -89,6 +100,7 @@ function sharedRows() {
   for (const st of sharedStores()) {
     if (shOff.has(st.key)) continue;
     for (const x of comp.sellers[st.key].items) {
+      if (/^item bought\b/i.test(x.title || "")) continue; // a customer review, not a listing
       const id = String(x.itemId);
       const e = map.get(id) || { itemId: id, title: x.title, who: [], rating: null, reviews: null };
       if (e.who.some((w) => w.key === st.key)) continue;
@@ -147,26 +159,55 @@ function renderSharedPanel() {
   p.innerHTML = `<div class="d-head"><div class="d-title"><h2>Shared listings</h2>${tags}</div><div class="d-sub"><span class="m-muted">${meta}</span>${links}</div></div>${body}`;
   if (had != null) { const el = $("cFind"); if (el) { el.focus(); el.setSelectionRange(had, had); } }
 }
-// Every store with a known link, one after another (Walmart.com's own store is far too big).
-async function compReadAll() {
+// The bar under the seller list: how many stores are ticked, or how the run is going.
+function renderPickBar() {
+  const bar = $("cPickBar");
+  const idle = !compBusy && !mScan.running && !compQueue;
+  const n = cPicked.size, s = n === 1 ? "" : "s";
+  const html = compQueue ? `<span>Reading ${Math.min(compQueue.done + 1, compQueue.total)} of ${compQueue.total}${compBusy ? ` · ${esc(compBusy.name)}` : ""}</span><button type="button" id="cPickStop">Stop</button>`
+    : cPickNote ? `<span>${esc(cPickNote)}</span><button type="button" id="cPickOk">OK</button>`
+    : n ? `<span>${n} store${s} picked</span><button type="button" class="linkish" id="cPickClear">Clear</button><button type="button" id="cPickGo" ${idle ? "" : "disabled"}>Read ${n} store${s}</button>`
+    : "";
+  bar.classList.toggle("hidden", !html);
+  if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
+}
+// Several stores, one after another: Walmart shows its robot check when many pages open at once.
+async function compReadList(list) {
+  if (compBusy || mScan.running || compQueue || !list.length) return;
+  cPickNote = "";
+  compQueue = { left: list.length, total: list.length, done: 0, stop: false, state: Object.fromEntries(list.map((s, i) => [s.key, i === 0 ? "reading" : i === 1 ? "next" : "waiting"])) };
+  let why = "";
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (compQueue.stop) { why = "Stopped."; break; }
+    compQueue.left = list.length - i - 1;
+    compQueue.state[s.key] = "reading";
+    if (list[i + 1]) compQueue.state[list[i + 1].key] = "next";
+    const res = await compStart(s, s.url);
+    const good = !!res?.ok && !res.robot && !res.stopped && res.read > 0; // a store stopped half-way keeps its tick
+    compQueue.state[s.key] = good ? "done" : "problem";
+    if (good) { compQueue.done++; cPicked.delete(s.key); }
+    if (res?.robot) { why = `Stopped at ${s.name}: Walmart asked for a robot check.`; break; }
+    if (res?.stopped || compQueue.stop) { why = "Stopped."; break; }
+  }
+  const done = compQueue.done, total = compQueue.total;
+  compQueue = null;
+  cPickNote = why ? `${why} ${done} of ${total} read.` : done === total ? `${total} store${total === 1 ? "" : "s"} read.` : `${done} of ${total} read. The rest had a problem.`;
+  renderCompetitors();
+}
+// Every store with a known link (Walmart.com's own store is far too big).
+function compReadAll() {
   if (compBusy || mScan.running || compQueue) return;
   const list = compSellers().filter((s) => s.url && s.key !== "walmart.com");
   if (!list.length) { alert("No seller has a store link yet. Run a scan on the Market tab first, or add a seller by link."); return; }
   if (!confirm(`Read ${list.length} store${list.length === 1 ? "" : "s"}, one after another? This can take a while. You can stop it any time.`)) return;
-  compQueue = { left: list.length, stop: false };
-  for (const s of list) {
-    if (compQueue.stop) break;
-    compQueue.left--;
-    const res = await compStart(s, s.url);
-    if (res?.robot || res?.stopped) break; // a robot check stops the rest too
-  }
-  compQueue = null;
-  renderCompetitors();
+  compReadList(list);
 }
 
 function compRows(s) {
   const mine = myItemPrices();
-  const all = (s.read?.items || []).map((x) => ({ ...x, mine: mine.get(String(x.itemId)) || null }));
+  // (a store read before v0.12.3 could hold "Item bought: …" rows: customer reviews, not listings)
+  const all = (s.read?.items || []).filter((x) => !/^item bought\b/i.test(x.title || "")).map((x) => ({ ...x, mine: mine.get(String(x.itemId)) || null }));
   const f = cFind.toLowerCase();
   const shown = all.filter((x) => (cFilter === "all" || (cFilter === "new") === !x.mine) && (!f || x.title.toLowerCase().includes(f) || String(x.itemId).includes(f)));
   // listings with no number always sink to the bottom
@@ -236,7 +277,21 @@ async function compStart(s, url) {
 window.api.onCompProgress?.((p) => { if (compBusy) { compBusy.text = p.text; compBusy.items = p.items; if (inComp()) renderCompetitors(); } });
 
 // ---- wiring ---------------------------------------------------------------------------------
-$("cList").addEventListener("click", (e) => { const r = e.target.closest(".c-row"); if (!r) return; cSel = r.dataset.key; localStorage.setItem("compSel", cSel); cFind = ""; cNote = ""; renderCompetitors(); });
+$("cList").addEventListener("click", (e) => {
+  const pk = e.target.closest(".c-pick");
+  if (pk) { // a tick box never opens the row
+    const k = pk.dataset.pick;
+    if (k && !compQueue) { if (cPicked.has(k)) cPicked.delete(k); else cPicked.add(k); cPickNote = ""; renderCompetitors(); }
+    return;
+  }
+  const r = e.target.closest(".c-row"); if (!r) return; cSel = r.dataset.key; localStorage.setItem("compSel", cSel); cFind = ""; cNote = ""; renderCompetitors(); });
+$("cPickBar").addEventListener("click", (e) => {
+  const id = e.target.id;
+  if (id === "cPickClear") { cPicked.clear(); renderCompetitors(); }
+  else if (id === "cPickOk") { cPickNote = ""; renderCompetitors(); }
+  else if (id === "cPickStop") $("cStopBtn").click();
+  else if (id === "cPickGo") { const all = compSellers(); compReadList(all.filter((s) => cPicked.has(s.key) && s.url)); }
+});
 $("cSearch").addEventListener("input", () => { cSellerSearch = $("cSearch").value.trim(); renderCompetitors(); });
 $("cStopBtn").addEventListener("click", () => { if (compQueue) compQueue.stop = true; window.api.compStop(); if (compBusy) { compBusy.text = "Stopping…"; renderCompetitors(); } });
 $("cAddBtn").addEventListener("click", () => {

@@ -63,6 +63,10 @@ async function readStorePage() {
   for (const a of document.querySelectorAll('a[href*="/ip/"]')) {
     const m = /\/ip\/(?:[^/?#]+\/)?(\d{5,})(?:[/?#]|$)/.exec(a.getAttribute("href") || "");
     if (!m) continue;
+    // a customer's review of the seller ("Item bought: …") links to a product too: that is not a listing
+    const own = (a.getAttribute("aria-label") || a.textContent || "").replace(/\s+/g, " ").trim();
+    const around = (a.parentElement?.textContent || "").replace(/\s+/g, " ").trim();
+    if (/^item bought\b/i.test(own) || (/^item bought\b/i.test(around) && around.length < own.length + 60)) continue;
     let card = a;
     for (let i = 0; i < 6 && card.parentElement; i++) { card = card.parentElement; if (/\$\s?\d/.test(card.innerText || "")) break; }
     // the rating can sit just outside the block with the price: widen to the whole
@@ -76,7 +80,7 @@ async function readStorePage() {
     const rm = /([\d.]+) out of 5 stars?\.?\s*([\d,]+)?\s*(?:reviews?|ratings?)?/i.exec(text);
     add(m[1], title, pm ? num(pm[1]) : null, null, null, rm ? num(rm[1]) : null, rm && rm[2] ? num(rm[2]) : null, /\bout of stock\b/i.test(text) ? false : null);
   }
-  out.items = [...byId.values()].filter((x) => x.title);
+  out.items = [...byId.values()].filter((x) => x.title && !/^item bought\b/i.test(x.title));
   // Variants that weren't nested inside their product in the data still follow it
   // in order: a few-word name right after a full product name belongs to it.
   let full = null;

@@ -1694,3 +1694,25 @@ body.pane-mkt #loadingOverlay, body.pane-mkt #slotPlaceholder { display: none !i
 #market #mPanel .d-wait button.linkish { border: 0; background: none; padding: 0; min-height: 0; color: #2450D8; font-weight: 600; text-decoration: underline; white-space: nowrap; }
 body.term #market .d-wait { border-radius: 0; }
 body.term #market #mPanel .d-wait button.linkish { color: #1F45C4; }
+
+/* Competitors: tick several sellers and read their stores in a row */
+#market .c-row { display: flex; align-items: center; }
+#market .c-row > .m-li { flex: 1 1 auto; min-width: 0; }
+#market .c-row .c-pick { flex: none; margin: 0 0 0 16px; cursor: pointer; background: #fff; }
+#market .c-row .c-pick.on { background: #2450D8; }
+#market .c-row .c-pick.off { border-color: #C9D0E0; background: #F1F3F8; cursor: not-allowed; }
+#market .c-row .c-pick.none { visibility: hidden; }
+#market .c-row > .c-pick + .m-li { padding-left: 12px; }
+#market .c-q { font-size: 12px; color: #9AA3BA; white-space: nowrap; } #market .c-q.ok { color: #17794F; font-weight: 600; } #market .c-q.bad { color: #C4321F; font-weight: 600; }
+#market .c-pickbar { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #2450D8; color: #fff; font-size: 13px; font-weight: 600; }
+#market .c-pickbar.hidden { display: none; }
+#market .c-pickbar span { flex: 1 1 auto; min-width: 0; }
+#market .c-pickbar button { font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; border: 0; border-radius: 8px; background: #fff; color: #2450D8; padding: 6px 12px; white-space: nowrap; }
+#market .c-pickbar button:disabled { opacity: .6; cursor: default; }
+#market .c-pickbar button.linkish { background: none; color: #fff; padding: 0; font-weight: 500; text-decoration: underline; }
+body.term #market .c-row .c-pick { margin-left: 12px; } body.term #market .c-row .c-pick.on { background: #1F45C4; }
+body.term #market .c-row.sel .c-pick { border-color: #fff; background: #1F45C4; } body.term #market .c-row.sel .c-pick.on { background: #fff; color: #1F45C4; }
+body.term #market .c-row.sel .c-q, body.term #market .c-row.sel .c-q.ok { color: #fff; }
+body.term #market .c-pickbar { background: #1F45C4; padding: 8px 14px; }
+body.term #market .c-pickbar button { border-radius: 0; color: #1F45C4; text-transform: uppercase; }
+body.term #market .c-pickbar button.linkish { color: #fff; text-transform: lowercase; }
