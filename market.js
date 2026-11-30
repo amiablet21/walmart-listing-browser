@@ -80,6 +80,7 @@ function setTabNow(t) {
   document.body.classList.toggle("market-mode", inMarket() || appTab === "comp");
   document.body.classList.toggle("comp-mode", appTab === "comp");
   document.body.classList.toggle("repricer-mode", appTab === "repricer");
+  if (typeof applyView === "function") applyView();
   document.querySelectorAll(".app-tabs .app-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === appTab));
   if (inMarket()) {
     window.api.hideListing();
@@ -396,10 +397,12 @@ function renderMarket() {
   factsMemo = new Map();
   try { renderMarketNow(); } finally { factsMemo = null; }
 }
+let mOrder = []; // the listings as the list shows them, top to bottom
 function renderMarketNow() {
   const tb = $("mTbody");
   tb.innerHTML = "";
   const rows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
+  mOrder = rows;
   if (mSelected < 0 || !items[mSelected]) mSelected = rows[0] ?? -1;
   if (!rows.length) {
     const tr = document.createElement("tr");
@@ -436,6 +439,7 @@ function renderMarketNow() {
     const i = g.i;
     const f = rowFacts(i);
     const tr = document.createElement("tr");
+    tr.dataset.i = i;
     tr.className = "m-row edge-" + f.edge + (i === mSelected ? " sel" : "") + (g.grouped ? " m-child" : "");
     const reading = mScan.running && mScan.current && mScan.currentId === idOf(f.it);
     // one list item: SKU (+ Funded badge) and who holds the buy box on the left, the status and the gap on the right
@@ -481,6 +485,7 @@ function renderMarketNow() {
     b.querySelector(".n").textContent = ` ${filterCount[b.dataset.f]}`;
   });
   $("mListCount").textContent = `${rows.length} of ${allFacts.length}`;
+  if (darkOn() && typeof dkRender === "function") dkRender(rows, filterCount);
   $("mExportLabel").textContent = `Export ${mFilter === "all" && !mSearch ? "all" : FILTER_NAME[mFilter] || "shown"} · ${rows.length}`;
   const missedRows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowFacts(i).missed);
   $("mMissedBtn").classList.toggle("active", mFilter === "missed");
@@ -680,7 +685,7 @@ function renderPanel() {
         <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">Re-check</button>
         <button type="button" class="d-lk" id="mDiag" title="Copy diagnostics for this listing (to send when something looks wrong)">Diagnostics</button></span></div>
     </div>
-    ${groupLine}
+    ${darkOn() ? verdictHtml : ""}${groupLine}
     <div class="d-two">
       <div class="d-col">
         <div class="m-card d-sell">
@@ -810,19 +815,29 @@ function openSellPop(e, price, seller) {
 document.addEventListener("click", (e) => { if (!e.target.closest("#mSellPop") && !e.target.closest(".d-sellers tbody tr")) closeSellPop(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSellPop(); }, true);
 
-// ---- regular look / terminal look -----------------------------------------------------
-// One switch in the header (or T). The choice is kept between launches.
-let termView = localStorage.getItem("viewMode") === "terminal";
+// ---- regular look / terminal look / dark look -------------------------------------------
+// One switch in the header (or T). The choice is kept between launches. The dark
+// look has its own layout (dark.js) and exists on the Market tab only for now:
+// the other tabs show the regular look while it is picked.
+let viewName = { terminal: "term", dark: "dark" }[localStorage.getItem("viewMode")] || "regular";
+let termView = viewName === "term";
+const VIEW_LABEL = { regular: "Regular view", term: "Terminal view", dark: "Dark view" };
+const viewOrder = () => (inMarket() ? ["regular", "term", "dark"] : ["regular", "term"]);
+const viewNext = () => { const o = viewOrder(), cur = o.includes(viewName) ? viewName : "regular"; return o[(o.indexOf(cur) + 1) % o.length]; }; // (dark, off the Market tab, counts as regular)
+const darkOn = () => viewName === "dark" && inMarket();
 function applyView() {
+  termView = viewName === "term";
   document.body.classList.toggle("term", termView);
-  $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = termView ? "Regular view" : "Terminal view";
+  document.body.classList.toggle("dkm", darkOn());
+  $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = VIEW_LABEL[viewNext()];
 }
 function toggleView() {
-  termView = !termView;
-  localStorage.setItem("viewMode", termView ? "terminal" : "regular");
+  viewName = viewNext();
+  localStorage.setItem("viewMode", viewName === "term" ? "terminal" : viewName);
   applyView();
   if (amazonPageShown) window.api.showAmazon(null, amazonBounds());
-  if (appTab === "sheet") dockListing(); // the pane's bar changes height between the two looks
+  if (appTab === "sheet") dockListing(); // the pane's bar changes height between the looks
+  if (inMarket()) renderMarket();        // the dark look draws the list its own way
 }
 $("mViewBtn").addEventListener("click", toggleView);
 $("sViewBtn").addEventListener("click", toggleView);
@@ -885,6 +900,7 @@ function renderActivity() {
   el.innerHTML = `<div class="act-card"><div class="m-ph act-h" id="actHead" title="Collapse the activity log (A)"><span class="act-t"><i class="act-chev">▾</i>Activity</span>${f("all", "All")}${f("push", "Pushes")}${f("scan", "Scans")}${f("problem", "Problems")}${live}<span class="r"><span class="act-hint">Hide</span></span></div>
     <div class="act-cols"><span></span><span>When</span><span>Type</span><span>SKU</span><span>What changed</span><span class="rs">Result</span></div>
     <div class="act-lines">${shown.length ? shown.map(line).join("") : `<div class="act-none">${act.length ? "Nothing of this kind yet." : "Nothing yet. Pushes, scans and imports will show up here."}</div>`}</div></div>`;
+  if (darkOn() && typeof dkBottomDraw === "function") dkBottomDraw();
 }
 $("mActivity").addEventListener("click", (e) => {
   const f = e.target.closest("[data-af]");
@@ -1004,6 +1020,7 @@ function renderRpFoot() {
     html = `${tip ? `<div class="d-tip">${tip}</div>` : ""}<button type="button" class="primary wide" id="mRpPush" ${off ? "disabled" : ""}>${label}</button>${under ? `<div class="d-foot">${under}</div>` : ""}${waiting}`;
   }
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  if (darkOn() && typeof dkSyncActions === "function") dkSyncActions();
   const note = $("mRpNote"), nh = rpNoteHtml();
   if (note && note.dataset.html !== nh) { note.innerHTML = nh; note.dataset.html = nh; }
 }
@@ -1792,11 +1809,10 @@ window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
-    const shown = [...document.querySelectorAll("#mTbody .m-row")];
-    const rows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
+    const rows = mOrder;
     const at = rows.indexOf(mSelected);
     const ni = Math.min(rows.length - 1, Math.max(0, at + (e.key === "ArrowDown" ? 1 : -1)));
-    if (rows[ni] != null) { mSelected = rows[ni]; mEditing = null; renderMarket(); shown[ni]?.scrollIntoView({ block: "nearest" }); }
+    if (rows[ni] != null) { mSelected = rows[ni]; mEditing = null; renderMarket(); document.querySelector(`#mTbody tr[data-i="${rows[ni]}"]`)?.scrollIntoView({ block: "nearest" }); }
   }
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (!document.querySelector(".modal-overlay:not(.hidden)") && !e.repeat) {
@@ -1805,7 +1821,7 @@ window.addEventListener("keydown", (e) => {
     else if (k === "t") toggleView();
     else if (k === "s" && e.shiftKey && !mScan.running) $("mScanBtn").click();
     else if (k === "r") $("mRecheck")?.click();
-    else if (k === "m") $("mRpMatch")?.click();
+    else if (k === "m") { if (darkOn()) $("dkMatch")?.click(); else $("mRpMatch")?.click(); }
     else if (k === "p") { const b = $("mRpPush"); if (b && !b.disabled) b.click(); }
     else if (k === "e") $("mExportBtn").click();
     else if (k === ",") $("mBbxBtn").click();
