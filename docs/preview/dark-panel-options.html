@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Dark view: panel options</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 500 700; }
+@font-face { font-family: "Geist Mono"; src: url("../../fonts/GeistMono-Regular.otf") format("opentype"); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 22px 28px 30px; background: #5d6478; font: 13.5px/1.45 "Geist", system-ui, sans-serif; font-variant-numeric: tabular-nums; width: 1560px; }
+.lab { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 2px; } .why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 10px; min-height: 36px; }
+.row { display: flex; gap: 26px; align-items: flex-start; } .col { width: 484px; flex: none; }
+.p { background: #111319; color: #D9DCE6; padding: 16px 18px 0; border: 1px solid #1B1E28; }
+.mono { font-family: "Geist Mono", Consolas, monospace; }
+h6 { margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid #232733; font-size: 11.5px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: #8B91A3; display: flex; justify-content: space-between; }
+h6 span { letter-spacing: 0; text-transform: none; }
+.sec { margin-bottom: 20px; }
+.kv { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; color: #A9AEBD; }
+.kv b { font: 500 13.5px "Geist Mono", Consolas, monospace; color: #fff; }
+.kv .ed { border-bottom: 1px dashed #4A5068; padding-bottom: 1px; cursor: text; }
+.kv .chg { color: #E7B955; border-bottom-color: #E7B955; }
+.was { color: #6F7689; text-decoration: line-through; margin-right: 8px; font: 13px "Geist Mono", Consolas, monospace; }
+.hint { margin-top: 8px; color: #8E9BFF; line-height: 1.5; }
+.hint u { text-underline-offset: 2px; }
+.tag { border: 1px solid #2E3342; border-radius: 4px; font: 11px "Geist Mono", Consolas, monospace; padding: 0 6px; line-height: 16px; color: #9AA1B5; }
+.line { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid #1B1E28; color: #A9AEBD; }
+.line:first-of-type { border-top: 0; } .line b { color: #D9DCE6; font-weight: 500; } .line .go { color: #6F7689; }
+.red { color: #F0736E; } .mut { color: #6F7689; }
+.two { display: flex; gap: 10px; } .two > div { flex: 1; }
+.box { border: 1px solid #2B3040; border-radius: 6px; background: #0F1116; padding: 7px 10px; }
+.box small { display: block; color: #8B91A3; font-size: 11.5px; } .box b { font: 500 15px "Geist Mono", Consolas, monospace; color: #fff; }
+.box.chg { border-color: #E7B955; } .box.chg small i { color: #E7B955; font-style: normal; }
+.card { background: #171A22; border: 1px solid #232733; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+.card h6 { border: 0; padding: 0; margin-bottom: 6px; }
+.in { border: 1px solid #2B3040; border-radius: 6px; background: #0F1116; padding: 5px 10px; font: 500 13.5px "Geist Mono", Consolas, monospace; color: #fff; min-width: 120px; text-align: right; }
+.in.chg { border-color: #E7B955; }
+.acts { display: flex; gap: 10px; padding: 12px 0; margin: 4px -18px 0; padding-left: 18px; padding-right: 18px; border-top: 1px solid #1B1E28; }
+.acts div { flex: 1; text-align: center; padding: 10px; border: 1px solid #2B3040; border-radius: 6px; background: #171A22; font-weight: 500; } .acts .go { background: #6C79D8; border-color: #6C79D8; color: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="row">
+
+<div class="col"><p class="lab">1 · Like your picture</p><p class="why">Plain rows, no boxes. Click a min or max (dotted underline) to type a new one. Amazon and Notes fold into one line each.</p>
+<div class="p">
+  <div class="sec"><h6>Repricer</h6>
+    <div class="kv"><span>Strategy</span><b>IMRAN BUY BOX 2</b></div>
+    <div class="kv"><span>Min</span><span><span class="was">$129.99</span><b class="ed chg">$129.90</b></span></div>
+    <div class="kv"><span>Max</span><b class="ed">$134.99</b></div>
+    <div class="kv"><span>Incentive <span class="tag">funded</span></span><span><span class="was">$134.99</span><b>$124.99</b> <span class="mut">· 4 days left</span></span></div>
+    <div class="hint">Min changed, not pushed yet. <u>Undo</u></div>
+  </div>
+  <div class="sec">
+    <div class="line"><span>Amazon <span class="mut">· 1 listing</span></span><span><b class="red mono">$128.50</b> <span class="go">›</span></span></div>
+    <div class="line"><span>Notes</span><span class="go">add a note ›</span></div>
+  </div>
+  <div class="acts"><div>Match buy box</div><div>Re-check</div><div class="go">Push</div></div>
+</div></div>
+
+<div class="col"><p class="lab">2 · Min and max side by side</p><p class="why">Two boxes in one row so they read as a pair. Everything else is one line.</p>
+<div class="p">
+  <div class="sec"><h6>Repricer <span>IMRAN BUY BOX 2</span></h6>
+    <div class="two"><div class="box chg"><small>Min <i>· was $129.99</i></small><b>129.90</b></div><div class="box"><small>Max</small><b>134.99</b></div></div>
+    <div class="hint">Min changed, not pushed yet. <u>Undo</u></div>
+  </div>
+  <div class="sec">
+    <div class="line"><span>Incentive <span class="tag">funded</span></span><span><span class="was">$134.99</span><b class="mono">$124.99</b> <span class="mut">· 4 days left</span></span></div>
+    <div class="line"><span>Amazon <span class="mut">· 1 listing</span></span><span><b class="red mono">$128.50</b> <span class="go">›</span></span></div>
+    <div class="line"><span>Notes</span><span class="go">add a note ›</span></div>
+  </div>
+  <div class="acts"><div>Match buy box</div><div>Re-check</div><div class="go">Push</div></div>
+</div></div>
+
+<div class="col"><p class="lab">3 · Small cards</p><p class="why">Each part in its own soft card, same text size everywhere. Everything stays open.</p>
+<div class="p">
+  <div class="card"><h6>Repricer <span>IMRAN BUY BOX 2</span></h6>
+    <div class="kv"><span>Min <span class="mut">· was $129.99</span></span><span class="in chg">129.90</span></div>
+    <div class="kv"><span>Max</span><span class="in">134.99</span></div>
+  </div>
+  <div class="card"><h6>Incentive <span class="tag">funded</span></h6>
+    <div class="kv"><span>Customer pays</span><span><span class="was">$134.99</span><b>$124.99</b> <span class="mut">· 4 days left</span></span></div>
+  </div>
+  <div class="card"><h6>Amazon <span>1 listing</span></h6>
+    <div class="kv"><span style="color:#8E9BFF">Samsung Galaxy Tab A11 64GB Gray</span><b class="red">$128.50</b></div>
+  </div>
+  <div class="acts"><div>Match buy box</div><div>Re-check</div><div class="go">Push</div></div>
+</div></div>
+
+</div>
+</body>
+</html>
