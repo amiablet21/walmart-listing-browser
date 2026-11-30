@@ -1,0 +1,9 @@
+/* What the maker cannot work out by itself. */
+body.term.dark { color-scheme: dark; background: #0B1020; color: #DCE4FF; }
+body.term.dark ::-webkit-scrollbar { width: 11px; height: 11px; }
+body.term.dark ::-webkit-scrollbar-thumb { background: #26335C; border: 2px solid #0B1020; border-radius: 6px; }
+body.term.dark ::-webkit-scrollbar-track { background: #0B1020; }
+body.term.dark ::selection { background: #2F5BFF; color: #fff; }
+body.term.dark input::placeholder, body.term.dark textarea::placeholder { color: #6878A6; }
+/* a link that can't be clicked right now is dim, not bright */
+body.term.dark #market #mPanel button.d-lk:disabled, body.term.dark #market #cPanel button.d-lk:disabled { color: #56638C; text-decoration: none; }

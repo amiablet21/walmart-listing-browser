@@ -814,22 +814,26 @@ function openSellPop(e, price, seller) {
 document.addEventListener("click", (e) => { if (!e.target.closest("#mSellPop") && !e.target.closest(".d-sellers tbody tr")) closeSellPop(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSellPop(); }, true);
 
-// ---- regular look / terminal look -----------------------------------------------------
-// One switch in the header (or T). The choice is kept between launches.
-// (A separate dark layout was tried in v0.13.0 and taken out; whoever had it picked gets the terminal look.)
-let viewName = { terminal: "term", dark: "term" }[localStorage.getItem("viewMode")] || "regular";
-let termView = viewName === "term";
-const VIEW_LABEL = { regular: "Regular view", term: "Terminal view" };
-const viewOrder = () => ["regular", "term"];
+// ---- regular look / terminal look / dark terminal ---------------------------------------
+// One switch in the header (or T) steps through the three. The choice is kept
+// between launches. The dark terminal is the terminal look in dark navy: the
+// same layout, other colours (term-dark.css, made by tools/make-term-dark.js).
+// (A separate dark layout was tried in v0.13.0 and taken out; whoever had it picked gets the dark terminal.)
+const VIEW_SAVED = { regular: "regular", term: "terminal", termdark: "terminal-dark" };
+let viewName = { terminal: "term", "terminal-dark": "termdark", dark: "termdark" }[localStorage.getItem("viewMode")] || "regular";
+let termView = viewName !== "regular"; // both terminal looks share the terminal layout
+const VIEW_LABEL = { regular: "Regular view", term: "Terminal view", termdark: "Dark terminal" };
+const viewOrder = () => ["regular", "term", "termdark"];
 const viewNext = () => { const o = viewOrder(); return o[(o.indexOf(viewName) + 1) % o.length]; };
 function applyView() {
-  termView = viewName === "term";
+  termView = viewName !== "regular";
   document.body.classList.toggle("term", termView);
+  document.body.classList.toggle("dark", viewName === "termdark");
   $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = VIEW_LABEL[viewNext()];
 }
 function toggleView() {
   viewName = viewNext();
-  localStorage.setItem("viewMode", viewName === "term" ? "terminal" : viewName);
+  localStorage.setItem("viewMode", VIEW_SAVED[viewName]);
   applyView();
   if (amazonPageShown) window.api.showAmazon(null, amazonBounds());
   if (appTab === "sheet") dockListing(); // the pane's bar changes height between the looks
