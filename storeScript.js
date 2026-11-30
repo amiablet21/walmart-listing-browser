@@ -13,10 +13,11 @@ async function readStorePage() {
   for (let y = 0; y < Math.min(document.documentElement.scrollHeight, 24000); y += 900) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 110)); }
   window.scrollTo(0, 0);
   const byId = new Map();
-  const add = (id, title, price, seller) => {
+  const add = (id, title, price, seller, variantOf) => {
     id = String(id ?? "").trim();
     if (!/^\d{5,}$/.test(id)) return;
     const p = byId.get(id) || { itemId: id, title: "", price: null, seller: null };
+    if (variantOf && !p.variantOf) p.variantOf = variantOf;
     if (!p.title && title) p.title = String(title).replace(/\s+/g, " ").trim().slice(0, 240);
     if (p.price == null && price > 0) p.price = price;
     if (!p.seller && seller) p.seller = String(seller).trim().slice(0, 80);
@@ -26,20 +27,27 @@ async function readStorePage() {
   try {
     const nd = JSON.parse(document.getElementById("__NEXT_DATA__")?.textContent || "null");
     const seen = new Set();
-    const walk = (o, d) => {
+    // `parent`: the product this object sits inside, if any. A product nested in
+    // another and named with a few words ("Black", "Sky Blue") is one of its
+    // variants: it is listed under the parent's full name.
+    const walk = (o, d, parent) => {
       if (!o || typeof o !== "object" || d > 16 || seen.has(o)) return;
       seen.add(o);
+      let here = parent;
       if (!Array.isArray(o)) {
         const id = o.usItemId ?? o.itemId, name = o.name ?? o.productName ?? o.title;
         if (id != null && typeof name === "string" && /^\d{5,}$/.test(String(id))) {
           const price = num(o.priceInfo?.currentPrice?.price ?? o.priceInfo?.linePrice ?? o.currentPrice?.price ?? o.price?.price
             ?? (typeof o.price === "object" ? null : o.price) ?? o.priceInfo?.currentPrice?.priceString);
-          add(id, name, price, o.sellerName ?? o.sellerDisplayName ?? null);
+          const short = name.trim();
+          const variant = !!parent && String(id) !== parent.id && short.length <= 45 && short.length < parent.name.length * 0.6;
+          if (variant) add(id, parent.name + " — " + short, price, o.sellerName ?? o.sellerDisplayName ?? null, parent.id);
+          else { add(id, name, price, o.sellerName ?? o.sellerDisplayName ?? null); here = { id: String(id), name: short }; }
         }
       }
-      for (const k in o) walk(o[k], d + 1);
+      for (const k in o) walk(o[k], d + 1, here);
     };
-    walk(nd, 0);
+    walk(nd, 0, null);
   } catch { /* the page's links still count */ }
   // 2) product links on the page, with the price printed in their card
   for (const a of document.querySelectorAll('a[href*="/ip/"]')) {
@@ -53,6 +61,14 @@ async function readStorePage() {
     add(m[1], title, pm ? num(pm[1]) : null, null);
   }
   out.items = [...byId.values()].filter((x) => x.title);
+  // Variants that weren't nested inside their product in the data still follow it
+  // in order: a few-word name right after a full product name belongs to it.
+  let full = null;
+  for (const x of out.items) {
+    if (x.variantOf) continue;
+    if (full && x.title.length <= 40 && x.title.length < full.title.length * 0.5) { x.variantOf = full.itemId; x.title = full.title + " — " + x.title; }
+    else full = x;
+  }
   const abs = (h) => { try { return new URL(h, location.href).href; } catch { return null; } };
   const nextEl = document.querySelector('a[aria-label*="next page" i], a[data-testid="NextPage"], a[rel="next"]');
   out.next = nextEl && nextEl.getAttribute("href") ? abs(nextEl.getAttribute("href")) : null;

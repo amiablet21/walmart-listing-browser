@@ -1578,3 +1578,5 @@ body.term #market .c-err { color: #C2321F; }
 #market #cPanel .c-tabs button.act-f:hover { background: none; color: #101936; }
 body.term #market #cPanel .c-tabs button.act-f { padding: 0 0 6px; color: #7482A6; }
 body.term #market #cPanel .c-tabs button.act-f.on { color: #1F45C4; }
+#market .c-var { display: inline-block; font-size: 11px; font-weight: 600; color: #6B7693; background: #EEF1F7; border-radius: 5px; padding: 0 6px; margin-right: 8px; }
+body.term #market .c-var { color: #fff; background: #7482A6; text-transform: uppercase; letter-spacing: .02em; }

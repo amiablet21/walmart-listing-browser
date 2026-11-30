@@ -104,7 +104,7 @@ function renderCompPanel(s) {
     body = `<div class="m-card c-card">
       <div class="c-tabs">${f("new", "You don't carry", nNew)}${f("have", "You also sell", nHave)}${f("all", "All", all.length)}<input id="cFind" type="search" placeholder="Search title or item ID" value="${esc(cFind)}" aria-label="Search this seller's listings" /></div>
       <table class="d-sellers c-items"><thead><tr><th>Listing</th><th class="c-id">Item ID</th><th class="r">Their price</th><th class="c-tag"></th><th class="c-open"></th></tr></thead><tbody>
-      ${shown.slice(0, MAX).map((x) => `<tr><td class="c-title" title="${esc(x.title)}">${esc(x.title)}</td><td class="c-id">${esc(x.itemId)}</td><td class="r"><b>${x.price > 0 ? fmt(x.price) : "—"}</b></td>
+      ${shown.slice(0, MAX).map((x) => `<tr><td class="c-title${x.variantOf ? " var" : ""}" title="${esc(x.title)}">${x.variantOf ? `<span class="c-var">variant</span>` : ""}${esc(x.title)}</td><td class="c-id">${esc(x.itemId)}</td><td class="r"><b>${x.price > 0 ? fmt(x.price) : "—"}</b></td>
         <td class="c-tag">${x.mine ? `<span class="m-st w" title="${esc(x.mine.sku || "")}">You sell${x.mine.price > 0 ? ` · ${fmt(x.mine.price)}` : ""}</span>` : `<span class="m-fund">You don't carry</span>`}</td>
         <td class="c-open"><button type="button" class="d-lk" data-open="${esc(x.itemId)}">Open</button></td></tr>`).join("") || `<tr><td colspan="5" class="c-none">Nothing here.</td></tr>`}
       </tbody></table>${shown.length > MAX ? `<div class="c-more">Showing the first ${MAX} of ${shown.length}. Search to narrow it down, or export the whole list.</div>` : ""}</div>`;
