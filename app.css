@@ -1675,7 +1675,8 @@ body.pane-mkt #market .m-body { border-bottom: 0; }
 body.pane-mkt #market .m-panel { padding: 18px 20px 22px; }
 body.term.pane-mkt #market .m-panel { padding: 12px 14px 16px; }
 body.pane-mkt-narrow #market .d-two { grid-template-columns: minmax(0, 1fr); }
-body.pane-mkt #zoomOut, body.pane-mkt #zoomIn { display: none; }
+/* (kept in place, only unseen: the switch next to them must not jump when it is pressed) */
+body.pane-mkt #zoomOut, body.pane-mkt #zoomIn { visibility: hidden; }
 body.pane-mkt.resizing #market { pointer-events: none; }
 /* in a narrow pane everything is one column: sellers, then the repricer, then the rest */
 body.pane-mkt-narrow #market .d-two { gap: 14px; }
