@@ -777,7 +777,11 @@ const OFFERS_SCRIPT = `(async () => {
   // (data-wlb-panel) so the screenshot step captures the same element.
   const panelRoot = () => {
     const all = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], [data-testid*="seller" i][class*="panel" i], [data-testid*="allSellers" i], aside[class*="seller" i]')];
-    let hit = all.find((el) => el.getClientRects().length && /Sold (?:and|&) shipped by|Sold by/i.test(el.innerText || "")) || null;
+    // of the candidates, the one naming the most sellers (a candidate can be one seller's card)
+    const soldRe = /Sold (?:and|&) shipped by|Sold by/gi;
+    const count = (el) => ((el.innerText || "").match(soldRe) || []).length;
+    let hit = null, most = 0;
+    for (const el of all) { if (!el.getClientRects().length) continue; const n = count(el); if (n > most) { most = n; hit = el; } }
     // Not marked up as a dialog? Then find it by its title ("More seller
     // options") and walk up to the tall, narrow box that holds the sellers.
     if (!hit) {
@@ -788,6 +792,14 @@ const OFFERS_SCRIPT = `(async () => {
         const r = e.getBoundingClientRect();
         if (r.width > vw * 0.6) break;
         if (r.height >= vh * 0.5 && /Sold (?:and|&) shipped by|Sold by/i.test(e.innerText || "")) { hit = e; break; }
+      }
+    }
+    // A match that is one seller's card, or the list without its title: climb to
+    // the box that holds every seller, for as long as it is still a side panel's width.
+    if (hit && hit.getBoundingClientRect().width <= window.innerWidth * 0.6) {
+      for (let p = hit.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+        if (p.getBoundingClientRect().width > window.innerWidth * 0.6) break;
+        if (count(p) >= count(hit)) hit = p;
       }
     }
     document.querySelectorAll("[data-wlb-panel]").forEach((e) => { if (e !== hit) e.removeAttribute("data-wlb-panel"); });
