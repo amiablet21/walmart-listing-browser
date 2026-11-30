@@ -61,6 +61,10 @@ async function readStorePage() {
     if (!m) continue;
     let card = a;
     for (let i = 0; i < 6 && card.parentElement; i++) { card = card.parentElement; if (/\$\s?\d/.test(card.innerText || "")) break; }
+    // the rating can sit just outside the block with the price: widen to the whole
+    // card, as long as it is still this one product's card
+    const one = (el) => { for (const l of el.querySelectorAll('a[href*="/ip/"]')) { const k = /\/ip\/(?:[^/?#]+\/)?(\d{5,})(?:[/?#]|$)/.exec(l.getAttribute("href") || ""); if (k && k[1] !== m[1]) return false; } return true; };
+    for (let i = 0; i < 4 && card.parentElement && !/out of 5 stars/i.test(card.innerText || "") && one(card.parentElement); i++) card = card.parentElement;
     const text = card.innerText || "";
     const pm = /current price\s*(?:Now\s*)?\$\s?([\d,]+(?:\.\d{2})?)/i.exec(text) || /\$\s?([\d,]+\.\d{2})/.exec(text);
     const title = a.getAttribute("aria-label") || a.querySelector("span")?.textContent || a.textContent || card.querySelector("img")?.alt || "";
