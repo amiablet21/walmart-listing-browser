@@ -18,6 +18,9 @@ let cSortUp = false;
 const cStars = (r) => { const n = Math.round(r); return "★".repeat(n) + `<i>${"★".repeat(5 - n)}</i>`; };
 let compBusy = null;                                 // a store being read: { key, name, text, items }
 let cNote = "";                                      // why the last read came back empty, in words
+let cLinkEdit = "";                                  // the seller whose page address is being typed in
+// a page address typed in for a store is read exactly as it is (no hop to another page)
+const cExact = (s) => !!s.read?.exact && !!s.url && s.read.url === s.url;
 const cKey = (name) => String(name ?? "").trim().toLowerCase();
 // Shared listings: one list across every store read, by how many of them carry each listing
 const SHARED = "*shared";
@@ -183,7 +186,7 @@ async function compReadList(list) {
     compQueue.left = list.length - i - 1;
     compQueue.state[s.key] = "reading";
     if (list[i + 1]) compQueue.state[list[i + 1].key] = "next";
-    const res = await compStart(s, s.url);
+    const res = await compStart(s, s.url, cExact(s));
     const good = !!res?.ok && !res.robot && !res.stopped && res.read > 0; // a store stopped half-way keeps its tick
     compQueue.state[s.key] = good ? "done" : "problem";
     if (good) { compQueue.done++; cPicked.delete(s.key); }
@@ -225,7 +228,7 @@ function renderCompPanel(s) {
   const tags = all.length ? `<span class="m-fund">${nNew} you don't carry</span><span class="m-st w">${nHave} you also sell</span>` : "";
   const meta = busy ? `<span class="m-reading"><span class="m-spin"></span>${esc(compBusy.text)}${compBusy.items ? ` · ${compBusy.items} items so far` : ""}</span>`
     : read?.at ? `${all.length} item${all.length === 1 ? "" : "s"} · read ${esc(when(read.at))}${read.stopped ? " · stopped early" : ""}${read.skipped ? ` · ${read.skipped} out of stock left out` : ""}` : "Not read yet";
-  const links = `<span class="d-links">${s.url ? `<button type="button" class="d-lk" id="cOpen">Open their store</button><button type="button" class="d-lk" id="cRead" ${compBusy || mScan.running ? "disabled" : ""}>${read?.at ? "Read again" : "Read their store"}</button>` : ""}${all.length ? `<button type="button" class="d-lk" id="cExport">Export this list</button>` : ""}${read?.at ? `<button type="button" class="d-lk" id="cDiag" title="Copy what the store's pages held (to send when the list looks wrong)">Diagnostics</button>` : ""}</span>`;
+  const links = `<span class="d-links">${s.url ? `<button type="button" class="d-lk" id="cOpen">Open their store</button><button type="button" class="d-lk" id="cRead" ${compBusy || mScan.running ? "disabled" : ""}>${read?.at ? "Read again" : "Read their store"}</button><button type="button" class="d-lk" id="cLink" title="Wrong page? Give the address of the page to read">Change page</button>` : ""}${all.length ? `<button type="button" class="d-lk" id="cExport">Export this list</button>` : ""}${read?.at ? `<button type="button" class="d-lk" id="cDiag" title="Copy what the store's pages held (to send when the list looks wrong)">Diagnostics</button>` : ""}</span>`;
   let body;
   if (!s.url) {
     body = `<div class="m-card c-card"><div class="c-need"><b>Paste ${esc(s.name)}'s Walmart store link</b>
@@ -256,16 +259,22 @@ function renderCompPanel(s) {
   }
   // keep the search box's focus and caret while typing
   const had = document.activeElement?.id === "cFind" ? document.activeElement.selectionStart : null;
-  p.innerHTML = `<div class="d-head"><div class="d-title"><h2>${esc(s.name)}</h2>${tags}</div><div class="d-sub"><span class="m-muted">${meta}</span>${links}</div></div>${body}`;
+  const linkBox = cLinkEdit === s.key && s.url ? `<div class="m-card c-card c-linkbox"><div class="c-need"><b>Page to read</b>
+      <p>Open the Walmart page that lists this seller's items, copy its address and paste it here. The app reads that page and the pages after it.</p>
+      <div class="c-url"><input id="cUrl2" type="text" value="${esc(s.url)}" aria-label="Page to read" /><button type="button" class="primary" id="cUrl2Go" ${compBusy || mScan.running ? "disabled" : ""}>Read this page</button><button type="button" id="cUrl2No">Cancel</button></div>
+      <div class="c-err" id="cErr2">${esc(cNote)}</div></div></div>` : "";
+  const typing = document.activeElement?.id === "cUrl2" ? [document.activeElement.value, document.activeElement.selectionStart] : null;
+  p.innerHTML = `<div class="d-head"><div class="d-title"><h2>${esc(s.name)}</h2>${tags}</div><div class="d-sub"><span class="m-muted" title="${esc(s.url || "")}">${meta}${cExact(s) ? " · your page" : ""}</span>${links}</div></div>${linkBox}${body}`;
   if (had != null) { const el = $("cFind"); el.focus(); el.setSelectionRange(had, had); }
+  if (typing && $("cUrl2")) { const el = $("cUrl2"); el.value = typing[0]; el.focus(); el.setSelectionRange(typing[1], typing[1]); }
 }
 
-async function compStart(s, url) {
+async function compStart(s, url, exact) {
   if (compBusy || mScan.running) return null;
   cNote = "";
   compBusy = { key: s.key, name: s.name, text: "Opening the store", items: 0 };
   renderCompetitors();
-  const res = await window.api.compRead({ name: s.name, url }).catch((e) => ({ ok: false, error: String(e?.message || e) }));
+  const res = await window.api.compRead({ name: s.name, url, exact: !!exact }).catch((e) => ({ ok: false, error: String(e?.message || e) }));
   compBusy = null;
   if (res?.sellers) comp = { sellers: res.sellers };
   if (!res?.ok) cNote = res?.error || "The store couldn't be read.";
@@ -284,7 +293,7 @@ $("cList").addEventListener("click", (e) => {
     if (k && !compQueue) { if (cPicked.has(k)) cPicked.delete(k); else cPicked.add(k); cPickNote = ""; renderCompetitors(); }
     return;
   }
-  const r = e.target.closest(".c-row"); if (!r) return; cSel = r.dataset.key; localStorage.setItem("compSel", cSel); cFind = ""; cNote = ""; renderCompetitors(); });
+  const r = e.target.closest(".c-row"); if (!r) return; cLinkEdit = ""; cSel = r.dataset.key; localStorage.setItem("compSel", cSel); cFind = ""; cNote = ""; renderCompetitors(); });
 $("cPickBar").addEventListener("click", (e) => {
   const id = e.target.id;
   if (id === "cPickClear") { cPicked.clear(); renderCompetitors(); }
@@ -316,7 +325,16 @@ $("cPanel").addEventListener("click", async (e) => {
     localStorage.setItem("compSort", cSort); renderCompetitors(); return; }
   const open = e.target.closest("[data-open]");
   if (open) { window.api.openExternal(open.dataset.open); return; }
-  if (id === "cRead" || id === "cReadBig") compStart(s, s.url);
+  if (id === "cRead" || id === "cReadBig") compStart(s, s.url, cExact(s));
+  else if (id === "cLink") { cLinkEdit = cLinkEdit === s.key ? "" : s.key; cNote = ""; renderCompetitors(); if ($("cUrl2")) { $("cUrl2").focus(); $("cUrl2").select(); } }
+  else if (id === "cUrl2No") { cLinkEdit = ""; cNote = ""; renderCompetitors(); }
+  else if (id === "cUrl2Go") {
+    const url = $("cUrl2").value.trim();
+    if (!url) { $("cUrl2").focus(); return; }
+    const res = await compStart(s, url, true);
+    if (res?.ok) cLinkEdit = ""; // (a bad address keeps the box open with the reason under it)
+    renderCompetitors();
+  }
   else if (id === "cUrlGo") { const url = $("cUrl").value.trim(); if (url) compStart(s, url); else $("cUrl").focus(); }
   else if (id === "cOpen") window.api.compOpen(s.url);
   else if (id === "cExport") {
@@ -359,6 +377,8 @@ $("cPanel").addEventListener("input", (e) => { if (e.target.id === "cFind") { cF
   if (e.target.tagName !== "INPUT") return;
   e.stopPropagation();
   if (e.key === "Enter" && e.target.id === "cUrl") $("cUrlGo")?.click();
+  if (e.key === "Enter" && e.target.id === "cUrl2") $("cUrl2Go")?.click();
+  if (e.key === "Escape" && e.target.id === "cUrl2") $("cUrl2No")?.click();
   if (e.key === "Enter" && (e.target.id === "cAddUrl" || e.target.id === "cAddName")) $("cAddBtn").click();
 }));
 $("cViewBtn").addEventListener("click", toggleView);

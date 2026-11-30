@@ -1271,7 +1271,7 @@ function compLoad() {
 function compSave(d) { try { fs.writeFileSync(compFile(), JSON.stringify(d)); } catch (e) { console.error("Failed to save competitors:", e); } }
 let compRunning = false, compStopFlag = false;
 const compNorm = (x) => String(x ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-async function compRead({ name, url } = {}) {
+async function compRead({ name, url, exact } = {}) {
   name = String(name ?? "").trim();
   let start;
   try { start = new URL(String(url ?? "").trim()); } catch { return { ok: false, error: "That isn't a web address. Paste the link of the seller's store on walmart.com." }; }
@@ -1294,14 +1294,22 @@ async function compRead({ name, url } = {}) {
       let r = await exec();
       if (!r) { pages.push({ url: next, error: "the page couldn't be read" }); break; }
       if (r.robot) { robot = true; break; }
-      // a seller's profile page lists few items and links to the page with all of them
-      if (n === 0 && r.shopAll && r.items.length < 8) {
-        pages.push({ step: "profile", url: r.url, title: r.title, items: r.items.length, shopAll: r.shopAll });
-        heading = r.heading;
-        await loadAndWait(w, r.shopAll);
-        r = await exec();
-        if (!r) break;
-        if (r.robot) { robot = true; break; }
+      // A seller's profile page shows a few featured items and its customer reviews; everything
+      // it sells is on its "shop all" page. Go there, by the page's own link or by the usual
+      // address — unless this address was typed in to be read exactly as it is.
+      if (n === 0 && !exact && !/\/cp\/shopall/i.test(r.url)) {
+        let id = null;
+        try { id = /\/seller\/(\d+)\/?$/.exec(new URL(r.url).pathname)?.[1] || null; } catch { /* not an address */ }
+        const target = r.shopAll || (id ? `https://www.walmart.com/seller/${id}/cp/shopall` : null);
+        if (target) {
+          pages.push({ step: "profile", url: r.url, title: r.title, items: r.items.length, shopAll: target, guessed: !r.shopAll });
+          heading = r.heading;
+          await loadAndWait(w, target);
+          const all = await exec();
+          if (all?.robot) { robot = true; break; }
+          if (all && all.items.length) r = all;   // (an address that shows nothing: the profile's items stand)
+          else pages.push({ step: "shop all", url: target, items: 0 });
+        }
       }
       if (!first) first = { url: r.url, title: r.title, heading: r.heading, sample: r.sample, links: r.links };
       heading = heading || r.heading;
@@ -1326,12 +1334,12 @@ async function compRead({ name, url } = {}) {
   const skipped = list.filter((x) => x.stock === false).length;
   list = list.filter((x) => x.stock !== false);
   const items = list.map((x) => ({ itemId: x.itemId, title: x.title, price: x.price ?? null, ...(x.variantOf ? { variantOf: x.variantOf } : {}), ...(x.rating != null ? { rating: x.rating } : {}), ...(x.reviews != null ? { reviews: x.reviews } : {}) }));
-  try { fs.writeFileSync(path.join(app.getPath("userData"), "competitor-debug.json"), JSON.stringify({ app: app.getVersion(), at: new Date().toISOString(), platform: process.platform, name, url: start.href, robot, stopped, read: items.length, outOfStock: skipped, pages, first }, null, 1)); } catch { /* best effort */ }
+  try { fs.writeFileSync(path.join(app.getPath("userData"), "competitor-debug.json"), JSON.stringify({ app: app.getVersion(), at: new Date().toISOString(), platform: process.platform, name, url: start.href, exact: !!exact, robot, stopped, read: items.length, outOfStock: skipped, pages, first }, null, 1)); } catch { /* best effort */ }
   const d = compLoad();
   const key = name.toLowerCase();
   const had = d.sellers[key];
   // a read that found nothing (a robot check, a page the reader didn't understand) keeps the earlier list
-  d.sellers[key] = { name, url: start.href, heading, at: Date.now(), pages: n, stopped, robot, skipped,
+  d.sellers[key] = { name, url: start.href, exact: !!exact, heading, at: Date.now(), pages: n, stopped, robot, skipped,
     items: items.length || !had ? items : had.items, note: items.length ? "" : robot ? "robot" : "empty" };
   compSave(d);
   return { ok: true, key, read: items.length, skipped, robot, stopped, pages: n, ...d };

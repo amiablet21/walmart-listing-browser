@@ -1716,3 +1716,8 @@ body.term #market .c-row.sel .c-q, body.term #market .c-row.sel .c-q.ok { color:
 body.term #market .c-pickbar { background: #1F45C4; padding: 8px 14px; }
 body.term #market .c-pickbar button { border-radius: 0; color: #1F45C4; text-transform: uppercase; }
 body.term #market .c-pickbar button.linkish { color: #fff; text-transform: lowercase; }
+
+/* Competitors: the box for typing the page to read */
+#market .c-linkbox { margin-bottom: 14px; }
+#market .c-linkbox .c-url input { flex: 1 1 auto; }
+#market .c-linkbox .c-need { max-width: 900px; padding: 16px 20px 18px; }
