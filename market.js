@@ -715,6 +715,22 @@ function renderPanel() {
 
 function saveQuiet() { window.api.saveItems(items); }
 
+// ---- regular look / terminal look -----------------------------------------------------
+// One switch in the header (or T). The choice is kept between launches.
+let termView = localStorage.getItem("viewMode") === "terminal";
+function applyView() {
+  document.body.classList.toggle("term", termView);
+  $("mViewBtn").textContent = termView ? "Regular view" : "Terminal view";
+}
+function toggleView() {
+  termView = !termView;
+  localStorage.setItem("viewMode", termView ? "terminal" : "regular");
+  applyView();
+  if (amazonPageShown) window.api.showAmazon(null, amazonBounds());
+}
+$("mViewBtn").addEventListener("click", toggleView);
+applyView();
+
 // ---- activity log ---------------------------------------------------------------------
 // Every push, scan and import, newest first, kept across restarts (localStorage).
 //   { id?, at, type: "push" | "scan" | "import" | "info" | "problem", sku?, text, result }
@@ -1661,6 +1677,7 @@ window.addEventListener("keydown", (e) => {
   if (!document.querySelector(".modal-overlay:not(.hidden)") && !e.repeat) {
     if (k === "/") { e.preventDefault(); $("mSearch").focus(); }
     else if (k === "a") actToggle();
+    else if (k === "t") toggleView();
     else if (k === "s" && e.shiftKey && !mScan.running) $("mScanBtn").click();
     else if (k === "r") $("mRecheck")?.click();
     else if (k === "m") $("mRpMatch")?.click();
