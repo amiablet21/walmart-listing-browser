@@ -606,11 +606,11 @@ function renderPanel() {
   p.innerHTML = `
     <div class="d-head">
       <div class="d-title"><h2>${esc(it.sku || "(no SKU)")}</h2>${fundBadge}<span class="m-st ${stat.k === "win" ? "w" : stat.k === "lose" ? "l" : "n"}">${stat.h}</span></div>
-      <div class="m-muted d-sub">item ${esc(it.itemId)}${it.buyBox?.at ? ` · read ${when(it.buyBox.at)}` : ""} ·
-        <button type="button" class="d-lk" id="mShotEye" ${shot ? "" : "disabled"} title="${shot ? `See the screenshot of the ${shot.kind === "buybox" ? "buy box" : "seller list"} · ${when(shot.at)}` : "No screenshot yet"}">screenshot</button>
-        <button type="button" class="d-lk" id="mOpenWm" title="Open the Walmart listing">open on walmart</button>
-        <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">re-check</button>
-        <button type="button" class="d-lk" id="mDiag" title="Copy diagnostics for this listing (to send when something looks wrong)">diagnostics</button></div>
+      <div class="d-sub"><span class="m-muted">item ${esc(it.itemId)}${it.buyBox?.at ? ` · read ${when(it.buyBox.at)}` : ""}</span><span class="d-links">
+        <button type="button" class="d-lk" id="mShotEye" ${shot ? "" : "disabled"} title="${shot ? `See the screenshot of the ${shot.kind === "buybox" ? "buy box" : "seller list"} · ${when(shot.at)}` : "No screenshot yet"}">Screenshot</button>
+        <button type="button" class="d-lk" id="mOpenWm" title="Open the Walmart listing">Open on Walmart</button>
+        <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">Re-check</button>
+        <button type="button" class="d-lk" id="mDiag" title="Copy diagnostics for this listing (to send when something looks wrong)">Diagnostics</button></span></div>
     </div>
     ${groupLine}
     <div class="d-two">
@@ -670,7 +670,7 @@ function renderPanel() {
       status: f.mine ? "winning" : f.lost ? "losing" : "unknown", incentive: f.wf || null,
       repricer: rpOn() && it.sku ? { state: rState(String(it.sku).trim()), edit: rEdits[rKey(it.sku)] || null, sent: rSent[rKey(it.sku)] || null, importedAt: rpr.fileAt || null } : null };
     const text = "Walmart Listing Browser diagnostics\n" + JSON.stringify(report, null, 1);
-    try { await navigator.clipboard.writeText(text); b.classList.add("done"); b.textContent = "copied"; setTimeout(() => { b.classList.remove("done"); b.textContent = "diagnostics"; }, 1600); }
+    try { await navigator.clipboard.writeText(text); b.classList.add("done"); b.textContent = "Copied"; setTimeout(() => { b.classList.remove("done"); b.textContent = "Diagnostics"; }, 1600); }
     catch { alert(text.slice(0, 3000)); }
   });
   p.querySelector("#mOpenWm")?.addEventListener("click", () => window.api.openExternal(it.itemId));

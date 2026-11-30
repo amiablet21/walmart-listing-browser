@@ -1287,3 +1287,16 @@ body.term #market .act-ln b { font-family: inherit; font-size: inherit; }
 body.term #market .act-ln .ty { font-size: inherit; font-weight: 400; }
 body.term #market .act-ln { font-size: inherit; padding: 2px 0; }
 body.term #market .d-kv label { text-transform: lowercase; font-weight: 400; font-size: inherit; }
+/* a listing's actions: a quiet line of links under the SKU, details on the left */
+#market .d-sub { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #E3E8F2; }
+#market .d-links { margin-left: auto; display: flex; align-items: center; }
+#market #mPanel .d-links button.d-lk { min-height: 0; padding: 0 14px; margin: 0; border: 0; border-left: 1px solid #D5DCEA; border-radius: 0; background: none; font-size: 13px; font-weight: 600; color: #2450D8; line-height: 1.1; }
+#market #mPanel .d-links button.d-lk:first-child { border-left: 0; }
+#market #mPanel .d-links button.d-lk:last-child { padding-right: 0; }
+#market #mPanel .d-links button.d-lk:hover { background: none; text-decoration: underline; }
+#market #mPanel .d-links button.d-lk:disabled { color: #A9B3CC; opacity: 1; text-decoration: none; }
+#market #mPanel .d-links button.d-lk.done { color: #17794F; background: none; }
+body.term #market .d-sub { margin-top: 3px; padding-top: 0; border-top: 0; gap: 8px; }
+body.term #market .d-links { margin-left: 0; }
+body.term #market #mPanel .d-links button.d-lk { padding: 0; margin: 0 4px; border: 0; font-weight: 400; color: #1F45C4; text-decoration: underline; text-transform: lowercase; line-height: inherit; }
+body.term #market #mPanel .d-links button.d-lk:disabled { color: #A9B3CC; text-decoration: none; }
