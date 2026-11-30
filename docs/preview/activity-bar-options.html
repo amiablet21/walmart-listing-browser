@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Activity bar options</title>
+<style>
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../fonts/Geist-SemiBold.otf") format("opentype"); font-weight: 600 700; }
+@font-face { font-family: "Geist Mono"; src: url("../../fonts/GeistMono-Regular.otf") format("opentype"); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 26px 32px 30px; background: #5d6478; font: 13.5px/1.45 "Geist", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #101936; width: 1500px; }
+.lab { color: #fff; font-weight: 600; font-size: 15px; margin: 0 0 2px; }
+.why { color: #DCE2F2; font-size: 12.5px; margin: 0 0 10px; }
+.win { background: #F4F6FB; border-radius: 12px; margin-bottom: 28px; overflow: hidden; position: relative; }
+.page { height: 70px; padding: 16px 22px; color: #9AA3BA; }
+.page .blk { height: 100%; background: #fff; border: 1px solid #E3E8F2; border-radius: 12px 12px 0 0; border-bottom: 0; }
+.mono { font-family: "Geist Mono", monospace; font-size: 12.5px; font-weight: 600; }
+.mut { color: #6B7693; }
+.st { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.st.ok { color: #17794F; background: #E4F6EC; } .st.bad { color: #B4321F; background: #FDECE8; } .st.wait { color: #6B5300; background: #FFF1C2; } .st.info { color: #2450D8; background: #E9EFFF; }
+.ic { flex: none; width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; }
+.ic.ok { background: #E4F6EC; color: #17794F; } .ic.bad { background: #FDECE8; color: #B4321F; } .ic.wait { background: #FFF1C2; color: #6B5300; } .ic.info { background: #E9EFFF; color: #2450D8; }
+.tabs { display: flex; gap: 16px; font-weight: 600; color: #6B7693; font-size: 13px; } .tabs .on { color: #101936; box-shadow: inset 0 -2px 0 #2450D8; }
+.lk { color: #2450D8; font-weight: 600; font-size: 12.5px; }
+.n { display: inline-block; min-width: 18px; text-align: center; font-size: 11px; font-weight: 600; color: #fff; background: #D14343; border-radius: 9px; padding: 1px 5px; }
+
+/* 1: table */
+.t1 { background: #fff; border-top: 1px solid #E3E8F2; }
+.t1 .h { display: flex; align-items: center; gap: 18px; padding: 10px 22px; border-bottom: 1px solid #EEF1F7; } .t1 .h b { font-size: 14px; }
+.t1 table { width: 100%; border-collapse: collapse; }
+.t1 th { text-align: left; font-size: 12px; font-weight: 600; color: #6B7693; padding: 7px 22px; background: #FAFBFD; border-bottom: 1px solid #EEF1F7; }
+.t1 td { padding: 8px 22px; border-bottom: 1px solid #F3F5FA; white-space: nowrap; }
+.t1 .r { text-align: right; }
+
+/* 2: status line + pop-up */
+.t2bar { display: flex; align-items: center; gap: 12px; padding: 9px 22px; background: #fff; border-top: 1px solid #E3E8F2; }
+.t2pop { position: absolute; left: 22px; bottom: 50px; width: 620px; background: #fff; border: 1px solid #E3E8F2; border-radius: 12px; box-shadow: 0 14px 40px rgba(16, 25, 54, .2); overflow: hidden; }
+.t2pop .h { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid #EEF1F7; }
+.ev { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid #F3F5FA; } .ev .g { flex: 1 1 auto; min-width: 0; } .ev .g span { color: #6B7693; font-size: 12.5px; margin-left: 8px; } .ev time { color: #6B7693; font-size: 12px; }
+
+/* 3: cards in a row */
+.t3 { background: #fff; border-top: 1px solid #E3E8F2; padding: 12px 22px 14px; }
+.t3 .h { display: flex; align-items: center; gap: 18px; margin-bottom: 10px; } .t3 .h b { font-size: 14px; }
+.cards { display: flex; gap: 12px; overflow: hidden; }
+.cd { flex: 0 0 258px; border: 1px solid #E3E8F2; border-radius: 12px; padding: 11px 13px; } .cd .top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; } .cd .top time { margin-left: auto; color: #6B7693; font-size: 12px; }
+.cd .d { color: #47527A; font-size: 12.5px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 4: side panel */
+.t4 { display: grid; grid-template-columns: 1fr 380px; height: 330px; }
+.t4 .main { padding: 16px 22px; } .t4 .main .blk { height: 100%; background: #fff; border: 1px solid #E3E8F2; border-radius: 12px; }
+.t4 .side { background: #fff; border-left: 1px solid #E3E8F2; display: flex; flex-direction: column; }
+.t4 .side .h { display: flex; align-items: center; gap: 14px; padding: 12px 16px 10px; } .t4 .side .h b { font-size: 14px; }
+.t4 .tabs { padding: 0 16px; border-bottom: 1px solid #EEF1F7; } .t4 .tabs span { padding-bottom: 8px; }
+.day { padding: 8px 16px 2px; font-size: 12px; font-weight: 600; color: #6B7693; }
+.ev2 { display: flex; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #F3F5FA; } .ev2 .g { flex: 1 1 auto; min-width: 0; } .ev2 .g div { color: #6B7693; font-size: 12.5px; } .ev2 time { color: #6B7693; font-size: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<p class="lab">1 · A proper table</p>
+<p class="why">Same place at the bottom, but with column headings, an icon per row, and old → new prices lined up. Drag its top edge to make it taller or shorter.</p>
+<div class="win"><div class="page"><div class="blk"></div></div>
+  <div class="t1"><div class="h"><b>Activity</b><div class="tabs"><span class="on">All</span><span>Pushes</span><span>Scans</span><span>Problems</span></div><span style="margin-left:auto" class="lk">Clear</span><span class="lk">Hide</span></div>
+    <table><tr><th style="width:120px">When</th><th style="width:44px"></th><th style="width:270px">SKU</th><th>What changed</th><th style="width:300px">Walmart said</th><th class="r" style="width:130px">Result</th></tr>
+      <tr><td class="mut">10:42 PM</td><td><span class="ic ok">✓</span></td><td class="mono">X400256GBSILV-INTL</td><td>Min $409.99 → <b>$419.99</b></td><td class="mut">processed · 1 of 1</td><td class="r"><span class="st ok">Accepted</span></td></tr>
+      <tr><td class="mut">10:31 PM</td><td><span class="ic wait">…</span></td><td class="mono">X133-64GB-GRAY-1</td><td>Min $129.99 → <b>$128.99</b></td><td class="mut">checking again in 1 min</td><td class="r"><span class="st wait">Waiting</span></td></tr>
+      <tr><td class="mut">10:12 PM</td><td><span class="ic bad">!</span></td><td class="mono">S26-256GB-VIOLET-INT</td><td>Max $899.99 → <b>$879.99</b></td><td class="mut">strategy name is invalid</td><td class="r"><span class="st bad">Rejected</span></td></tr>
+      <tr><td class="mut">9:59 PM</td><td><span class="ic info">⟳</span></td><td class="mut">Scan · 197 listings</td><td>85 losing · 135 winning</td><td class="mut">41 min</td><td class="r"><span class="st info">Done</span></td></tr></table></div></div>
+
+<p class="lab">2 · One thin line; the list pops up</p>
+<p class="why">Always just one line at the bottom showing the latest event, so it never takes space from the listing. Click it and the history opens as a small panel over the page.</p>
+<div class="win" style="height:330px"><div class="page" style="height:284px"><div class="blk" style="border-radius:12px;border-bottom:1px solid #E3E8F2"></div></div>
+  <div class="t2pop"><div class="h"><b style="font-size:14px">Activity</b><div class="tabs"><span class="on">All</span><span>Pushes</span><span>Scans</span><span>Problems</span></div><span style="margin-left:auto" class="lk">Clear</span></div>
+    <div class="ev"><span class="ic ok">✓</span><div class="g"><b class="mono">X400256GBSILV-INTL</b><span>Min $409.99 → $419.99</span></div><span class="st ok">Accepted</span><time>10:42 PM</time></div>
+    <div class="ev"><span class="ic wait">…</span><div class="g"><b class="mono">X133-64GB-GRAY-1</b><span>Min $129.99 → $128.99</span></div><span class="st wait">Waiting</span><time>10:31 PM</time></div>
+    <div class="ev"><span class="ic bad">!</span><div class="g"><b class="mono">S26-256GB-VIOLET-INT</b><span>strategy name is invalid</span></div><span class="st bad">Rejected</span><time>10:12 PM</time></div>
+    <div class="ev" style="border-bottom:0"><span class="ic info">⟳</span><div class="g"><b>Scan finished</b><span>85 losing · 135 winning · 41 min</span></div><span class="st info">Done</span><time>9:59 PM</time></div></div>
+  <div class="t2bar"><b>Activity</b><span class="n">2</span><span class="st ok">Accepted</span><span><span class="mono">X400256GBSILV-INTL</span> &nbsp;Min $409.99 → $419.99</span><span class="mut" style="margin-left:auto">10:42 PM · click to see all</span></div></div>
+
+<p class="lab">3 · Cards in a row</p>
+<p class="why">The latest events as cards side by side, newest on the left. Easy to read at a glance; scroll sideways for older ones.</p>
+<div class="win"><div class="page"><div class="blk"></div></div>
+  <div class="t3"><div class="h"><b>Activity</b><div class="tabs"><span class="on">All</span><span>Pushes</span><span>Scans</span><span>Problems</span></div><span style="margin-left:auto" class="lk">Clear</span><span class="lk">Hide</span></div>
+    <div class="cards">
+      <div class="cd"><div class="top"><span class="st ok">Accepted</span><time>10:42 PM</time></div><div class="mono">X400256GBSILV-INTL</div><div class="d">Min $409.99 → $419.99</div></div>
+      <div class="cd"><div class="top"><span class="st wait">Waiting</span><time>10:31 PM</time></div><div class="mono">X133-64GB-GRAY-1</div><div class="d">Min $129.99 → $128.99</div></div>
+      <div class="cd"><div class="top"><span class="st bad">Rejected</span><time>10:12 PM</time></div><div class="mono">S26-256GB-VIOLET-INT</div><div class="d">strategy name is invalid</div></div>
+      <div class="cd"><div class="top"><span class="st info">Scan done</span><time>9:59 PM</time></div><div><b>197 listings</b></div><div class="d">85 losing · 135 winning · 41 min</div></div>
+      <div class="cd"><div class="top"><span class="st info">Imported</span><time>6:14 PM</time></div><div><b>IMRAN BUY BOX 2</b></div><div class="d">min and max for 197 SKUs</div></div>
+      <div class="cd"><div class="top"><span class="st ok">Accepted</span><time>Yesterday</time></div><div><b>3 SKUs</b></div><div class="d">3 changes</div></div>
+    </div></div></div>
+
+<p class="lab">4 · A column on the right</p>
+<p class="why">Activity moves off the bottom into its own column on the right edge, grouped by day. The listing gets its full height back; a button in the header hides the column.</p>
+<div class="win"><div class="t4"><div class="main"><div class="blk"></div></div>
+  <div class="side"><div class="h"><b>Activity</b><span class="n">2</span><span style="margin-left:auto" class="lk">Clear</span><span class="lk">Hide</span></div>
+    <div class="tabs"><span class="on">All</span><span>Pushes</span><span>Scans</span><span>Problems</span></div>
+    <div class="day">Today</div>
+    <div class="ev2"><span class="ic ok">✓</span><div class="g"><b class="mono">X400256GBSILV-INTL</b><div>Min $409.99 → $419.99 · accepted</div></div><time>10:42 PM</time></div>
+    <div class="ev2"><span class="ic wait">…</span><div class="g"><b class="mono">X133-64GB-GRAY-1</b><div>Min $129.99 → $128.99 · waiting</div></div><time>10:31 PM</time></div>
+    <div class="ev2"><span class="ic bad">!</span><div class="g"><b class="mono">S26-256GB-VIOLET-INT</b><div>Rejected: strategy name is invalid</div></div><time>10:12 PM</time></div>
+    <div class="ev2"><span class="ic info">⟳</span><div class="g"><b>Scan finished</b><div>85 losing · 135 winning · 41 min</div></div><time>9:59 PM</time></div>
+  </div></div></div>
+
+</body>
+</html>
