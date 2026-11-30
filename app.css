@@ -1496,3 +1496,85 @@ body.term .shot-card button.shot-x { color: #fff; border-radius: 0; }
 body.term .shot-card button.shot-x:hover { background: rgba(255, 255, 255, .16); color: #fff; }
 body.term .shot-body { background: #EEF3FF; }
 body.term .shot-body img { border-radius: 0; box-shadow: none; border: 1px solid #C9D6FF; }
+
+/* ===== Competitors tab: inside the Market section, shown instead of its body ===== */
+#market #compBody, #market .c-only { display: none; }
+body.comp-mode #market #compBody { display: flex; }
+body.comp-mode #market > .m-body:not(#compBody), body.comp-mode #market .m-act, body.comp-mode #market .m-keys,
+body.comp-mode #market .m-menu, body.comp-mode #market #mScanBtn, body.comp-mode #market #mScanOverBtn { display: none !important; }
+body.comp-mode #market .c-only:not(.hidden) { display: inline-flex; }
+#market .c-left { display: flex; flex-direction: column; }
+#market .c-list { flex: 1 1 auto; min-height: 0; overflow: auto; border-top: 1px solid #EEF1F7; }
+#market .c-row { border-bottom: 1px solid #EEF1F7; cursor: pointer; }
+#market .c-row:hover { background: #F7F9FE; }
+#market .c-row.sel { background: #F0F4FF; box-shadow: inset 3px 0 0 #2450D8; }
+#market .c-row .t b { font-family: inherit; font-size: 13.5px; }
+#market .c-row .e { align-items: flex-end; gap: 0; }
+#market .c-sub { font-size: 12px; color: #6B7693; }
+#market .c-empty { padding: 26px 20px; color: #6B7693; }
+#market .c-add { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px 20px 14px; border-top: 1px solid #E3E8F2; background: #FAFBFD; font-size: 12.5px; }
+#market .c-add b { font-weight: 600; color: #47527A; }
+#market .c-add input, #market #cPanel input { font: inherit; font-size: 13px; border: 1px solid #D5DCEA; border-radius: 8px; padding: 7px 10px; background: #fff; color: #101936; min-width: 0; }
+#market .c-add input:focus, #market #cPanel input:focus { outline: none; border-color: #2450D8; box-shadow: 0 0 0 3px #E0E8FF; }
+#market .c-add button, #market #cPanel button { font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 9px; border: 1px solid #D5DCEA; background: #fff; color: #101936; padding: 7px 14px; white-space: nowrap; }
+#market .c-add button:hover, #market #cPanel button:hover { background: #F0F4FF; }
+#market #cPanel button.primary { background: #2450D8; border-color: #2450D8; color: #fff; }
+#market #cPanel button.primary:hover { background: #1C41B8; }
+#market #cPanel button:disabled { opacity: .45; cursor: default; }
+#market #cPanel .d-links button.d-lk, #market #cPanel td button.d-lk { min-height: 0; padding: 0 14px; margin: 0; border: 0; border-left: 1px solid #D5DCEA; border-radius: 0; background: none; font-size: 13px; font-weight: 600; color: #2450D8; line-height: 1.1; }
+#market #cPanel .d-links button.d-lk:first-child, #market #cPanel td button.d-lk { border-left: 0; }
+#market #cPanel .d-links button.d-lk:last-child, #market #cPanel td button.d-lk { padding-right: 0; }
+#market #cPanel td button.d-lk { padding-left: 0; }
+#market #cPanel button.d-lk:hover { background: none; text-decoration: underline; }
+#market #cPanel button.d-lk:disabled { color: #A9B3CC; opacity: 1; text-decoration: none; }
+#market #cPanel .d-title .m-st { margin-left: 6px; }
+#market .c-card { overflow: hidden; }
+#market .c-tabs { display: flex; align-items: center; gap: 18px; padding: 10px 18px 0; border-bottom: 1px solid #EEF1F7; }
+#market .c-tabs .act-f { padding: 3px 0 10px; font-size: 13px; }
+#market .c-tabs .act-f i { font-style: normal; font-weight: 400; margin-left: 5px; }
+#market .c-tabs input { margin: 0 0 8px auto; width: 250px; padding: 6px 10px !important; }
+#market .c-items { table-layout: fixed; }
+#market .c-items tbody tr { cursor: default; }
+#market .c-items tbody tr:hover td { background: #FAFBFD; }
+#market .c-items td.c-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+#market .c-items .c-id { width: 130px; font-family: "Geist Mono", Consolas, monospace; font-size: 12.5px; }
+#market .c-items th.c-id { font-family: inherit; font-size: 12px; }
+#market .c-items .r { width: 110px; }
+#market .c-items .c-tag { width: 170px; } #market .c-items .c-tag .m-fund { margin-left: 0; vertical-align: 0; }
+#market .c-items .c-open { width: 64px; text-align: right; }
+#market .c-items td.c-none, #market .c-more { padding: 18px; color: #6B7693; font-size: 13px; }
+#market .c-need { padding: 22px 22px 24px; max-width: 640px; }
+#market .c-need b { font-size: 15px; }
+#market .c-need p { margin: 6px 0 14px; color: #47527A; line-height: 1.5; }
+#market .c-url { display: flex; gap: 8px; } #market .c-url input { flex: 1 1 auto; }
+#market .c-err { margin-top: 10px; color: #B4321F; font-size: 13px; } #market .c-err:empty { display: none; }
+/* …in the terminal view */
+body.term #market .c-list { border-top: 0; }
+body.term #market .c-row { border-bottom-color: #F0F3FA; }
+body.term #market .c-row:hover { background: #F5F8FF; }
+body.term #market .c-row.sel { background: #1F45C4; box-shadow: none; color: #fff; }
+body.term #market .c-row.sel .m-li .s, body.term #market .c-row.sel .c-sub { color: #C9D6FF; }
+body.term #market .c-row.sel .m-reading { color: #fff; }
+body.term #market .c-sub { color: #7482A6; }
+body.term #market .c-add { padding: 8px 14px 10px; border-top: 1px solid #C9D6FF; background: #EEF3FF; }
+body.term #market .c-add b { color: #1F45C4; text-transform: uppercase; letter-spacing: .02em; }
+body.term #market .c-add input, body.term #market #cPanel input { border-color: #C9D6FF; padding: 5px 9px; color: #0E1B3D; }
+body.term #market .c-add input:focus, body.term #market #cPanel input:focus { border-color: #1F45C4; box-shadow: none; outline: 1px solid #1F45C4; }
+body.term #market .c-add button, body.term #market #cPanel button { border-color: #C9D6FF; padding: 4px 12px; color: #0E1B3D; }
+body.term #market .c-add button:hover, body.term #market #cPanel button:hover { background: #fff; }
+body.term #market #cPanel button.primary { background: #1F45C4; border-color: #1F45C4; color: #fff; text-transform: uppercase; letter-spacing: .02em; }
+body.term #market #cPanel .d-links button.d-lk, body.term #market #cPanel td button.d-lk { padding: 0; margin: 0 4px; border: 0; font-weight: 400; color: #1F45C4; text-decoration: underline; text-underline-offset: 2px; text-transform: lowercase; line-height: inherit; }
+body.term #market #cPanel button.d-lk:disabled { color: #A9B3CC; text-decoration: none; }
+body.term #market .c-tabs { padding: 6px 12px 0; gap: 14px; background: #EEF3FF; border-bottom: 1px solid #C9D6FF; }
+body.term #market .c-tabs .act-f { padding: 0 0 6px; text-transform: lowercase; }
+body.term #market .c-tabs input { margin-bottom: 5px; padding: 3px 9px !important; }
+body.term #market .c-items tbody tr:hover td { background: #F5F8FF; }
+body.term #market .c-items .c-id { font-family: inherit; font-size: inherit; }
+body.term #market .c-items td.c-none, body.term #market .c-more, body.term #market .c-empty { color: #7482A6; }
+body.term #market .c-need p { color: #46557E; }
+body.term #market .c-err { color: #C2321F; }
+#market #cPanel .c-tabs button.act-f { border: 0; border-radius: 0; background: none; padding: 3px 0 10px; color: #6B7693; }
+#market #cPanel .c-tabs button.act-f.on { color: #101936; }
+#market #cPanel .c-tabs button.act-f:hover { background: none; color: #101936; }
+body.term #market #cPanel .c-tabs button.act-f { padding: 0 0 6px; color: #7482A6; }
+body.term #market #cPanel .c-tabs button.act-f.on { color: #1F45C4; }

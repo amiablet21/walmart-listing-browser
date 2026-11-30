@@ -9,7 +9,7 @@
 //   manual: the price was typed by hand and is never overwritten by a scan.
 
 // ---- tab switching -----------------------------------------------------------
-let appTab = { market: "market", repricer: "market" }[localStorage.getItem("appTab")] || "sheet"; // the Repricer tab is gone: its settings live in the Market tab
+let appTab = { market: "market", repricer: "market", comp: "comp" }[localStorage.getItem("appTab")] || "sheet"; // the Repricer tab is gone: its settings live in the Market tab
 const inMarket = () => appTab === "market";
 
 // The sheet's own docking must stay quiet while the Market tab is up: the
@@ -27,7 +27,7 @@ render = function () {
 
 let tabSwap = 0;
 function setTab(t) {
-  const next = ["market", "repricer"].includes(t) ? t : "sheet";
+  const next = ["market", "repricer", "comp"].includes(t) ? t : "sheet";
   if (next !== "sheet" && appTab === "sheet" && document.body.classList.contains("pane-shown-once")) {
     // hide the native Walmart page first, draw the new tab a frame later
     const my = ++tabSwap;
@@ -39,14 +39,20 @@ function setTab(t) {
   setTabNow(next);
 }
 function setTabNow(t) {
-  appTab = ["market", "repricer"].includes(t) ? t : "sheet";
+  appTab = ["market", "repricer", "comp"].includes(t) ? t : "sheet";
   localStorage.setItem("appTab", appTab);
-  document.body.classList.toggle("market-mode", inMarket());
+  // the Competitors tab lives inside the Market section: same header, its own body
+  document.body.classList.toggle("market-mode", inMarket() || appTab === "comp");
+  document.body.classList.toggle("comp-mode", appTab === "comp");
   document.body.classList.toggle("repricer-mode", appTab === "repricer");
   document.querySelectorAll(".app-tabs .app-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === appTab));
   if (inMarket()) {
     window.api.hideListing();
     renderMarket();
+  } else if (appTab === "comp") {
+    window.api.hideListing();
+    hideAmazonPage();
+    if (typeof renderCompetitors === "function") renderCompetitors(); // (its script loads after this one)
   } else if (appTab === "repricer") {
     window.api.hideListing();
     hideAmazonPage();
@@ -220,7 +226,7 @@ function amzLow(it) {
 function wmSellers(it) {
   const bb = it.buyBox;
   if (!bb?.price) return [];
-  const list = Array.isArray(bb.offers) ? bb.offers.map((o) => ({ seller: o.seller, price: o.price, shipping: o.shipping ?? null, shipNote: o.shipNote ?? null, wfs: !!o.wfs })) : [];
+  const list = Array.isArray(bb.offers) ? bb.offers.map((o) => ({ seller: o.seller, price: o.price, shipping: o.shipping ?? null, shipNote: o.shipNote ?? null, wfs: !!o.wfs, sellerUrl: o.sellerUrl || null })) : [];
   if (bb.seller && !list.some((o) => Math.abs(o.price - bb.price) < 0.005 && String(o.seller).toLowerCase() === String(bb.seller).toLowerCase())) {
     list.unshift({ seller: bb.seller, price: bb.price, shipping: null, shipNote: null });
   }
@@ -774,7 +780,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSellP
 let termView = localStorage.getItem("viewMode") === "terminal";
 function applyView() {
   document.body.classList.toggle("term", termView);
-  $("mViewBtn").textContent = $("sViewBtn").textContent = termView ? "Regular view" : "Terminal view";
+  $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = termView ? "Regular view" : "Terminal view";
 }
 function toggleView() {
   termView = !termView;
@@ -1114,6 +1120,7 @@ function noteNoPrice(id, r) {
 // opts.resume: carry on a stopped full scan. opts.auto: started by the
 // schedule, so nothing pops up when it ends.
 async function runMarketScan(onlyRows = null, opts = {}) {
+  if (typeof compBusy !== "undefined" && compBusy) { if (!opts.auto) alert("A competitor's store is being read. Wait for it to finish, or stop it on the Competitors tab."); return; }
   if (mScan.running) return;
   const full = !onlyRows;
   const resume = full && opts.resume && mResume ? mResume : null;

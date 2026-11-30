@@ -26,6 +26,7 @@
       <nav class="app-tabs" role="tablist" aria-label="Sections">
         <button class="app-tab active" role="tab" data-tab="sheet">Incentive price list</button>
         <button class="app-tab" role="tab" data-tab="market">Market</button>
+          <button class="app-tab" role="tab" data-tab="comp">Competitors</button>
       </nav>
       <span id="count" class="badge neutral"></span>
     </div>
@@ -285,10 +286,13 @@
         <nav class="app-tabs" role="tablist" aria-label="Sections">
           <button class="app-tab" role="tab" data-tab="sheet">Incentive price list</button>
           <button class="app-tab active" role="tab" data-tab="market">Market</button>
+          <button class="app-tab" role="tab" data-tab="comp">Competitors</button>
         </nav>
         <span id="mLastScan" class="m-last"></span>
         <span class="m-head-actions">
           <button id="mScanOverBtn" class="hidden" title="Drop the stopped scan and start a new one from the first listing">Start over</button>
+          <button id="cViewBtn" class="c-only" title="Switch between the regular look and the terminal look (T)">Terminal view</button>
+          <button id="cStopBtn" class="primary c-only hidden" title="Stop reading this store">Stop reading</button>
           <span class="m-menu">
           <button id="mMenuBtn" aria-haspopup="true" aria-expanded="false" title="Export, import, settings and the view">Menu ▾</button>
           <div id="mMenu" class="m-menu-pop hidden" role="menu">
@@ -369,6 +373,21 @@
               </div>
       <aside id="mPanel" class="m-panel"></aside>
     </div>
+    <!-- COMPETITORS: shown instead of the Market body while its tab is picked (body.comp-mode) -->
+    <div class="m-body" id="compBody">
+      <div class="m-table-wrap c-left">
+        <div class="m-ph"><span>Sellers</span><span class="r" id="cCount"></span></div>
+        <div class="m-toolbar"><span class="m-search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="cSearch" type="search" placeholder="Search a seller" aria-label="Search sellers" /></span></div>
+        <div id="cList" class="c-list"></div>
+        <div class="c-add"><b>Add a seller by link</b>
+          <input id="cAddName" type="text" placeholder="Seller's name" aria-label="Seller's name" />
+          <input id="cAddUrl" type="text" placeholder="Their Walmart store link" aria-label="Their Walmart store link" />
+          <button id="cAddBtn" type="button">Add and read</button></div>
+      </div>
+      <aside class="m-panel" id="cPanel"></aside>
+    </div>
     <!-- the activity log: every push, scan and import, newest first; collapses to one line -->
     <div id="mActivity" class="m-act"></div>
     <div id="mKeys" class="m-keys"><span><b>↑↓</b> move</span><span><b>/</b> search</span><span><b>Shift+S</b> scan</span><span><b>R</b> re-check</span><span><b>M</b> match buy box</span><span><b>P</b> push</span><span><b>E</b> export</span><span><b>A</b> activity</span><span><b>,</b> settings</span><span><b>T</b> switch view</span></div>
@@ -392,6 +411,7 @@
         <nav class="app-tabs" role="tablist" aria-label="Sections">
           <button class="app-tab" role="tab" data-tab="sheet">Incentive price list</button>
           <button class="app-tab" role="tab" data-tab="market">Market</button>
+          <button class="app-tab" role="tab" data-tab="comp">Competitors</button>
           <button class="app-tab active" role="tab" data-tab="repricer">Repricer</button>
         </nav>
         <span id="rLast" class="m-last"></span>
@@ -694,5 +714,6 @@
   <script src="renderer.js"></script>
   <script src="market.js"></script>
   <script src="repricerTab.js"></script>
+  <script src="competitors.js"></script>
 </body>
 </html>

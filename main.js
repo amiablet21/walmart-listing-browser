@@ -8,6 +8,7 @@ const { buildRepricerBuffer, DEFAULT_STRATEGY } = require("./repricer");
 const { buildIncentiveBuffer } = require("./incentive");
 const { WalmartClient } = require("./walmartApi");
 const { captureShot } = require("./shots");
+const { STORE_SCRIPT, SELLER_LINKS_SCRIPT } = require("./storeScript");
 const { autoUpdater } = require("electron-updater");
 
 // ---- tiny JSON store (userData/items.json) --------------------------------
@@ -1221,12 +1222,94 @@ async function marketReadWalmart(itemId, opts = {}) {
       } catch { /* best effort */ }
     }
   }
+  if (check && r.list.length) {
+    try {
+      const links = (await w.webContents.executeJavaScript(SELLER_LINKS_SCRIPT, true)) || {};
+      for (const o of r.list) { const u = links[String(o.seller ?? "").trim().toLowerCase()]; if (u) o.sellerUrl = u; }
+    } catch { /* the list is still good without links */ }
+  }
   if (check) { try { await w.webContents.executeJavaScript(CLOSE_PANEL_SCRIPT, true); } catch { /* page moved on */ } }
   const others = w.__lastPrice.others;
   const p = { ...w.__lastPrice, offers: r.list, offersWhy: r.list.length ? null : (r.why === "no-link" && (others == null || others === 0) ? null : r.why || "no-match"), offersSnapshot: r.snapshot ? true : null, at: Date.now() };
   if (check) { p.full = true; p.shot = shot; }
   sendPrice(w, p);
   return p;
+}
+
+// ---- Competitors: read a seller's Walmart store -------------------------------------
+// The hidden worker opens the seller's store and walks its pages, collecting
+// every listing (item ID, title, price). Results are kept in
+// userData/competitors.json; what each page held is kept in
+// competitor-debug.json, for fixing the reader when Walmart's pages change.
+const compFile = () => path.join(app.getPath("userData"), "competitors.json");
+function compLoad() {
+  try { const d = JSON.parse(fs.readFileSync(compFile(), "utf8")); if (d && typeof d.sellers === "object" && d.sellers) return d; } catch { /* none yet */ }
+  return { sellers: {} };
+}
+function compSave(d) { try { fs.writeFileSync(compFile(), JSON.stringify(d)); } catch (e) { console.error("Failed to save competitors:", e); } }
+let compRunning = false, compStopFlag = false;
+const compNorm = (x) => String(x ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+async function compRead({ name, url } = {}) {
+  name = String(name ?? "").trim();
+  let start;
+  try { start = new URL(String(url ?? "").trim()); } catch { return { ok: false, error: "That isn't a web address. Paste the link of the seller's store on walmart.com." }; }
+  if (!/(^|\.)walmart\.com$/i.test(start.hostname) || start.protocol !== "https:") return { ok: false, error: "Paste a walmart.com link (it starts with https://www.walmart.com/)." };
+  if (!name) return { ok: false, error: "No seller was named." };
+  if (compRunning) return { ok: false, error: "Another store is being read. Wait for it to finish, or stop it." };
+  compRunning = true; compStopFlag = false;
+  const w = ensureWorker();
+  workerImages = false;
+  w.__item = null; w.__onSellers = null; w.__lastPrice = null; // the next listing read reloads its page
+  const byId = new Map(), pages = [];
+  let next = start.href, n = 0, robot = false, stopped = false, heading = null, first = null;
+  const exec = async () => { await wait(1300); return w.webContents.executeJavaScript(STORE_SCRIPT, true).catch(() => null); };
+  const say = (text) => { try { win?.webContents.send("comp:progress", { name, text, items: byId.size, page: n }); } catch { /* window gone */ } };
+  try {
+    while (next && n < 60) {
+      if (compStopFlag) { stopped = true; break; }
+      say(n ? `Reading page ${n + 1}` : "Opening the store");
+      await loadAndWait(w, next);
+      let r = await exec();
+      if (!r) { pages.push({ url: next, error: "the page couldn't be read" }); break; }
+      if (r.robot) { robot = true; break; }
+      // a seller's profile page lists few items and links to the page with all of them
+      if (n === 0 && r.shopAll && r.items.length < 8) {
+        pages.push({ step: "profile", url: r.url, title: r.title, items: r.items.length, shopAll: r.shopAll });
+        heading = r.heading;
+        await loadAndWait(w, r.shopAll);
+        r = await exec();
+        if (!r) break;
+        if (r.robot) { robot = true; break; }
+      }
+      if (!first) first = { url: r.url, title: r.title, heading: r.heading, sample: r.sample, links: r.links };
+      heading = heading || r.heading;
+      n++;
+      let fresh = 0;
+      for (const it of r.items) if (!byId.has(it.itemId)) { byId.set(it.itemId, it); fresh++; }
+      pages.push({ page: n, url: r.url, title: r.title, items: r.items.length, fresh, next: r.next });
+      say(`Read page ${n}`);
+      if (!fresh) { if (n > 1) n--; break; } // a page with nothing new is past the end
+      if (r.next && r.next !== r.url) next = r.next;
+      else if (r.items.length >= 12) { const u = new URL(r.url); u.searchParams.set("page", String((Number(u.searchParams.get("page")) || 1) + 1)); next = u.href; }
+      else next = null;
+      await wait(900);
+    }
+  } catch (e) { pages.push({ error: String(e?.message || e) }); }
+  finally { compRunning = false; }
+  // a page can carry other sellers' products too: when some items name this seller, keep only those
+  let list = [...byId.values()];
+  const mine = list.filter((x) => x.seller && compNorm(x.seller) === compNorm(name));
+  if (mine.length >= 3) list = list.filter((x) => !x.seller || compNorm(x.seller) === compNorm(name));
+  const items = list.map((x) => ({ itemId: x.itemId, title: x.title, price: x.price ?? null }));
+  try { fs.writeFileSync(path.join(app.getPath("userData"), "competitor-debug.json"), JSON.stringify({ app: app.getVersion(), at: new Date().toISOString(), platform: process.platform, name, url: start.href, robot, stopped, read: items.length, pages, first }, null, 1)); } catch { /* best effort */ }
+  const d = compLoad();
+  const key = name.toLowerCase();
+  const had = d.sellers[key];
+  // a read that found nothing (a robot check, a page the reader didn't understand) keeps the earlier list
+  d.sellers[key] = { name, url: start.href, heading, at: Date.now(), pages: n, stopped, robot,
+    items: items.length || !had ? items : had.items, note: items.length ? "" : robot ? "robot" : "empty" };
+  compSave(d);
+  return { ok: true, key, read: items.length, robot, stopped, pages: n, ...d };
 }
 
 // ---- buy box check: settings, screenshots, export ----------------------------
@@ -2019,6 +2102,12 @@ app.whenReady().then(() => {
   ipcMain.handle("bbx:writeExport", (_e, payload) => writeBuyBoxExport(payload));
   ipcMain.handle("bbx:pickFolder", () => pickExportFolder());
   ipcMain.handle("bbx:openShot", (_e, file) => { const f = shotPath(file); if (f) shell.openPath(f); return !!f; });
+  ipcMain.handle("comp:get", () => compLoad());
+  ipcMain.handle("comp:open", (_e, url) => { try { const u = new URL(String(url)); if (u.protocol === "https:" && /(^|\.)walmart\.com$/i.test(u.hostname)) { shell.openExternal(u.href); return true; } } catch { /* not a link */ } return false; });
+  ipcMain.handle("comp:read", (_e, p) => compRead(p || {}));
+  ipcMain.handle("comp:stop", () => { compStopFlag = true; return true; });
+  ipcMain.handle("comp:forget", (_e, key) => { const d = compLoad(); delete d.sellers[String(key ?? "").toLowerCase()]; compSave(d); return d; });
+  ipcMain.handle("comp:diag", () => { try { return fs.readFileSync(path.join(app.getPath("userData"), "competitor-debug.json"), "utf8"); } catch { return ""; } });
   // Diagnostics for one listing: the app and system, and whatever the scan kept beside its picture.
   ipcMain.handle("bbx:diag", (_e, file) => {
     const out = { app: app.getVersion(), platform: process.platform, arch: process.arch, system: require("os").release(), electron: process.versions.electron };
