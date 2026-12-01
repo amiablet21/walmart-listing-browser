@@ -1,9 +1,18 @@
-/* What the maker cannot work out by itself. */
-body.term.dark { color-scheme: dark; background: #0B1020; color: #DCE4FF; }
+/* What the maker cannot work out by itself. The marks in double curly brackets are filled in by the maker from the look. */
+body.term.dark { color-scheme: dark; background: {{base}}; color: {{text}}; }
 body.term.dark ::-webkit-scrollbar { width: 11px; height: 11px; }
-body.term.dark ::-webkit-scrollbar-thumb { background: #26335C; border: 2px solid #0B1020; border-radius: 6px; }
-body.term.dark ::-webkit-scrollbar-track { background: #0B1020; }
-body.term.dark ::selection { background: #2F5BFF; color: #fff; }
-body.term.dark input::placeholder, body.term.dark textarea::placeholder { color: #6878A6; }
+body.term.dark ::-webkit-scrollbar-thumb { background: {{thumb}}; border: 2px solid {{base}}; border-radius: 6px; }
+body.term.dark ::-webkit-scrollbar-track { background: {{base}}; }
+body.term.dark ::selection { background: {{pick}}; color: #fff; }
+body.term.dark input::placeholder, body.term.dark textarea::placeholder { color: {{holder}}; }
 /* a link that can't be clicked right now is dim, not bright */
-body.term.dark #market #mPanel button.d-lk:disabled, body.term.dark #market #cPanel button.d-lk:disabled { color: #56638C; text-decoration: none; }
+body.term.dark #market #mPanel button.d-lk:disabled, body.term.dark #market #cPanel button.d-lk:disabled { color: {{off}}; text-decoration: none; }
+/* if bar */
+/* the header bars */
+body.term.dark.term #market .m-head, body.term.dark.term #side .app-head, body.term.dark.term #detail .detail-bar, body.term.dark.term .shot-head, body.term.dark.term .set-card .set-head { background: {{bar}}; box-shadow: inset 0 -1px 0 {{barLine}}; }
+body.term.dark.term #market .app-tab.active, body.term.dark.term #side .app-tab.active { box-shadow: inset 0 -2px 0 {{pick}}; }
+/* end */
+/* if sel */
+/* the picked row */
+body.term.dark.term #market #mTable tr.m-row.sel td, body.term.dark.term #market .c-row.sel, body.term.dark.term #sheet .sku-row.sel td, body.term.dark.term #sheet .sku-row.sel td.sku, body.term.dark.term #sheet .sku-row.sel td.rn { background: {{sel}}; border-right-color: {{sel}}; }
+/* end */

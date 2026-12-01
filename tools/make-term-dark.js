@@ -44,35 +44,64 @@ function fromHsl(h, s, l) {
   const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
   return [f(0), f(8), f(4)];
 }
-const NAVY = 225;
+// ---- the dark looks ----------------------------------------------------------------------------
+// hue + bgS: the tone of every surface.  bg / line: lightness as [darkest, slope, lightest]:
+// the whiter a surface was, the darker it gets.  ink: [dimmest, brightest] text.
+// fill: what the app's blue becomes where it fills (buttons, tags, the selected row).
+// link: blue words.  bar: the header bars.  sel: the selected row (left out = fill).
+const PALETTES = {
+  navy: { hue: 225, bgS: 0.42, bg: [0.075, 1.3, 0.24], lineS: 0.45, line: [0.13, 1.6, 0.36], ink: [0.6, 0.92], inkS: 0.6, inkS2: 1, mutS: 0.3, keepBlue: true },
+  charcoal: { hue: 220, bgS: 0.05, bg: [0.105, 1.15, 0.24], lineS: 0.05, line: [0.19, 1.4, 0.36], ink: [0.58, 0.9], inkS: 0.05, inkS2: 0.08, mutS: 0.05,
+    fill: [214, 0.62, 0.44], link: [213, 0.85, 0.72], bar: [220, 0.05, 0.17], sel: [214, 0.5, 0.3] },
+  slate: { hue: 213, bgS: 0.14, bg: [0.155, 1.0, 0.29], lineS: 0.12, line: [0.25, 1.2, 0.4], ink: [0.56, 0.8], inkS: 0.16, inkS2: 0.2, mutS: 0.12,
+    fill: [215, 0.52, 0.45], link: [213, 0.8, 0.7], bar: [213, 0.14, 0.21], sel: [215, 0.42, 0.33] },
+  warm: { hue: 42, bgS: 0.1, bg: [0.095, 1.15, 0.23], lineS: 0.1, line: [0.19, 1.4, 0.36], ink: [0.56, 0.88], inkS: 0.28, inkS2: 0.3, mutS: 0.12,
+    fill: [28, 0.7, 0.4], link: [36, 0.85, 0.66], bar: [42, 0.1, 0.16], sel: [30, 0.55, 0.27] },
+  black: { hue: 220, bgS: 0, bg: [0, 1.1, 0.15], lineS: 0, line: [0.15, 1.4, 0.32], ink: [0.6, 0.94], inkS: 0, inkS2: 0, mutS: 0,
+    fill: [188, 0.75, 0.3], link: [188, 0.7, 0.6], bar: [0, 0, 0], barLine: [188, 0.7, 0.3], sel: [190, 0.6, 0.19] },
+};
+const LOOK = process.argv[2] || "navy";
+const P = PALETTES[LOOK];
+if (!P) { console.error("no such look:", LOOK, "— pick one of", Object.keys(PALETTES).join(", ")); process.exit(1); }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const bluish = (h) => h >= 195 && h <= 255;
+const hex = (c) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();
+const hslHex = ([h, s, l]) => hex(fromHsl(h, s, clamp(l, 0, 1)));
 // kind: "bg" (a surface), "line" (a border, an outline, a shadow) or "text"
 function mapColor(src, kind) {
   const c = parseColor(src);
   if (!c || c[3] === 0) return src;
   const [h, s, l] = toHsl(c);
+  const blue = bluish(h) && s >= 0.45; // the app's own blue
   let out = null;
-  if (kind === "bg") {
+  if (kind === "bg" || kind === "line") {
+    const [from, slope, to] = kind === "bg" ? P.bg : P.line;
     if (l >= 0.55) { // a light surface turns dark: the whiter it was, the darker it gets
       const tinted = s >= 0.45 && !bluish(h); // a red, yellow or green tint keeps its hue (warm paper greys do not)
-      out = fromHsl(tinted ? h : NAVY, tinted ? Math.min(s, 0.5) * 0.9 : 0.42, clamp(0.075 + (1 - l) * 1.3, 0.075, 0.24));
-    }
-  } else if (kind === "line") {
-    if (l >= 0.55) {
-      const tinted = s >= 0.45 && !bluish(h);
-      out = fromHsl(tinted ? h : NAVY, tinted ? 0.4 : 0.45, clamp(0.13 + (1 - l) * 1.6, 0.13, 0.36));
+      out = fromHsl(tinted ? h : P.hue, tinted ? (kind === "bg" ? Math.min(s, 0.5) * 0.9 : 0.4) : kind === "bg" ? P.bgS : P.lineS, clamp(from + (1 - l) * slope, from, to));
+    } else if (blue && !P.keepBlue) {
+      // a deep navy block goes to the look's own dark; the strong blue becomes the look's accent
+      out = l < 0.25 ? fromHsl(P.hue, P.bgS, clamp(P.bg[0] + 0.03, 0, 1)) : fromHsl(P.fill[0], P.fill[1], clamp(P.fill[2] + (l - 0.45), 0.05, 0.9));
+    } else if (bluish(h) && s >= 0.2 && !P.keepBlue) { // a soft blue-grey chip or edge follows the look
+      out = fromHsl(P.hue, Math.min(P.bgS + 0.03, 0.2), clamp(l * 0.75, 0.22, 0.4));
     }
   } else if (l < 0.55) { // dark text turns light
     if (s < 0.35 || (bluish(h) && l < 0.3)) { // ink and greys
-      const nl = bluish(h) && l < 0.3 ? 0.92 : clamp(0.93 - l * 0.62, 0.6, 0.9);
-      out = fromHsl(NAVY, nl > 0.8 ? (bluish(h) && s >= 0.35 ? 1 : 0.6) : 0.3, nl);
+      const was = bluish(h) && l < 0.3 ? 0.92 : clamp(0.93 - l * 0.62, 0.6, 0.9); // the navy look's scale…
+      const nl = P.ink[0] + ((was - 0.6) / 0.32) * (P.ink[1] - P.ink[0]); // …stretched to this look's
+      out = fromHsl(P.hue, was > 0.8 ? (bluish(h) && s >= 0.35 ? P.inkS2 : P.inkS) : P.mutS, nl);
+    } else if (blue && !P.keepBlue) { // a blue word
+      out = fromHsl(P.link[0], P.link[1], Math.max(l + 0.25, P.link[2]));
+    } else if (bluish(h) && !P.keepBlue) { // a soft blue-grey second line
+      out = fromHsl(P.hue, P.mutS, clamp(l + 0.24, P.ink[0] + 0.04, P.ink[0] + 0.14));
     } else { // a coloured word: the same colour, light enough to read
       out = fromHsl(h, bluish(h) ? Math.min(1, s + 0.15) : Math.min(s, 0.62), Math.max(l + 0.25, 0.68));
     }
+  } else if (bluish(h) && s >= 0.3 && !P.keepBlue) { // pale blue words (they sat on the blue bars)
+    out = fromHsl(P.hue, P.inkS, clamp(l, 0.6, P.ink[1]));
   }
   if (!out) return src;
-  return c[3] < 1 ? `rgba(${out[0]}, ${out[1]}, ${out[2]}, ${Math.round(c[3] * 100) / 100})` : "#" + out.map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return c[3] < 1 ? `rgba(${out[0]}, ${out[1]}, ${out[2]}, ${Math.round(c[3] * 100) / 100})` : hex(out);
 }
 const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/g;
 const KIND = [
@@ -157,7 +186,17 @@ function convert(css, indent = "") {
 }
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const made = ["theme.css", "app.css"].map((f) => `/* ---- from ${f} ---- */\n` + convert(strip(fs.readFileSync(path.join(root, f), "utf8")))).join("\n");
-const hand = fs.readFileSync(path.join(__dirname, "term-dark-extra.css"), "utf8");
-fs.writeFileSync(path.join(root, "term-dark.css"),
+// the hand-written end: its marks in double curly brackets are filled from the look
+const tone = (l, sat = P.bgS) => hslHex([P.hue, sat, l]);
+const fill = P.keepBlue ? [226, 0.73, 0.45] : P.fill;
+const MARKS = {
+  base: tone(P.bg[0]), text: tone(P.ink[1], P.inkS), thumb: tone(P.line[0] + 0.07, P.lineS), holder: tone(P.ink[0] - 0.12, P.mutS), off: tone(P.ink[0] - 0.2, P.mutS),
+  pick: hslHex([fill[0], fill[1], fill[2] + 0.1]),
+  bar: P.bar ? hslHex(P.bar) : "", barLine: hslHex(P.barLine || [P.hue, P.lineS, P.line[0] + 0.05]), sel: P.sel ? hslHex(P.sel) : "",
+};
+const hand = fs.readFileSync(path.join(__dirname, "term-dark-extra.css"), "utf8")
+  .replace(/\/\* if (\w+) \*\/([\s\S]*?)\/\* end \*\//g, (_, k, body) => (MARKS[k] ? body : "")) // a part only some looks have
+  .replace(/\{\{(\w+)\}\}/g, (_, k) => { if (MARKS[k] == null) throw new Error("no such mark: " + k); return MARKS[k]; });
+fs.writeFileSync(process.argv[3] || path.join(root, "term-dark.css"),
   `/* The terminal look in dark navy. MADE BY tools/make-term-dark.js from theme.css and app.css:\n   do not edit by hand — change tools/term-dark-extra.css (the hand-written end of this file) or the maker, and run it again. */\n\n${made}\n/* ---- by hand (tools/term-dark-extra.css) ---- */\n${hand}`);
-console.log("term-dark.css:", made.split("\n").length, "made rules,", Math.round(fs.statSync(path.join(root, "term-dark.css")).size / 1024), "KB");
+console.log(`term-dark.css (${LOOK}):`, made.split("\n").length, "made rules");
