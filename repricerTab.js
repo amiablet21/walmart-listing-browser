@@ -81,6 +81,17 @@ const rDescribe = (c, b = rBase(c.sku)) => !c.strategy
   ? `taken off ${b.strategy || "its strategy"}`
   : `${b.strategy && b.strategy.toLowerCase() === c.strategy.toLowerCase() ? "" : `${b.strategy ? "moved to" : "put on"} ${c.strategy} · `}min ${fmt(c.min)}${b.min != null && Math.abs(b.min - c.min) >= 0.005 ? ` (was ${fmt(b.min)})` : ""} · max ${fmt(c.max)}${b.max != null && Math.abs(b.max - c.max) >= 0.005 ? ` (was ${fmt(b.max)})` : ""}`;
 
+// One change as a row of the Send box: SKU, min, max. A value that changes shows the old one
+// crossed out and the new one in bold; one that stays the same is plain and dim.
+function rChangeRow(c, b = rBase(c.sku)) {
+  const val = (now, was) => (was != null && Math.abs(was - now) >= 0.005
+    ? `<s>${esc(fmt(was))}</s><i>→</i><b>${esc(fmt(now))}</b>`
+    : `<span${was == null ? ' class="new"' : ""}>${esc(fmt(now))}</span>`);
+  if (!c.strategy) return `<tr><td class="s"><b>${esc(c.sku)}</b></td><td colspan="2" class="off">taken off ${esc(b.strategy || "its strategy")}</td></tr>`;
+  const same = b.strategy && b.strategy.toLowerCase() === c.strategy.toLowerCase();
+  return `<tr><td class="s"><b>${esc(c.sku)}</b>${same ? "" : `<small>${b.strategy ? "moved to" : "put on"} ${esc(c.strategy)}</small>`}</td><td>${val(c.min, b.min)}</td><td>${val(c.max, b.max)}</td></tr>`;
+}
+
 // ---- rendering -----------------------------------------------------------------------------
 function rRowsShown() {
   const q = rSearchText.toLowerCase();
@@ -350,12 +361,12 @@ function openRSend() {
     ? (rpr.fileAt
       ? `Before the app sends many changes at once, it sends <b>one</b> and checks the result. It sends this one change and waits for Walmart to process it (about 5 minutes). Then you download the strategy from Seller Center again and import it here, and the app confirms that this item changed and <b>no other item did</b>. Walmart's documentation doesn't say plainly what an upload does to items that aren't in it; this test is how the app finds out safely. A backup of your current settings is saved first.`
       : `Before the app sends many changes at once, it sends <b>one</b> and checks the result. It reads every item on this tab first, sends the one change, waits for Walmart to process it (about 5 minutes), then reads everything again and confirms that this item changed and <b>no other item did</b>. Walmart's documentation doesn't say plainly what an upload does to items that aren't in it; this test is how the app finds out safely. A backup of your current settings is saved first.`)
-    : `These go to Walmart as one upload. Walmart applies it afterwards — usually within minutes, and its guide says to allow up to 4 hours for prices to follow. A backup of the current settings is saved first.`;
+    : `Sent as one upload. Walmart usually applies it within minutes; allow up to 4 hours. A backup is saved first.`;
   $("rSendPickRow").classList.toggle("hidden", !(test && out.length > 1));
   $("rSendPick").innerHTML = out.map((c, k) => `<option value="${k}">${esc(c.sku)}</option>`).join("");
   const list = () => {
     rToSend = test ? [out[Number($("rSendPick").value) || 0]] : out;
-    $("rSendList").innerHTML = rToSend.map((c) => `<div class="r-chg"><b>${esc(c.sku)}</b><span>${esc(rDescribe(c))}</span></div>`).join("");
+    $("rSendList").innerHTML = `<table class="r-chg-t"><thead><tr><th>SKU</th><th>Min</th><th>Max</th></tr></thead><tbody>${rToSend.map((c) => rChangeRow(c)).join("")}</tbody></table>`;
     $("rSendOk").textContent = test ? "Send this one change" : `Send ${rToSend.length} change${rToSend.length === 1 ? "" : "s"}`;
   };
   $("rSendPick").onchange = list;
