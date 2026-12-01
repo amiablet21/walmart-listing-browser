@@ -142,7 +142,7 @@ function getRaw(i, field) {
 // ---- column widths (drag the edge of a header to resize) -------------------
 let colWidths = {};
 try { colWidths = JSON.parse(localStorage.getItem("colWidths") || "{}") || {}; } catch { colWidths = {}; }
-const DEFAULT_W = { sku: 164, itemId: 110, before: 98, during: 92, change: 80, pct: 72, regCom: 66, incCom: 66, cost: 70, shipping: 66, profit: 78 };
+const DEFAULT_W = { sku: 156, itemId: 110, before: 92, during: 86, change: 80, pct: 66, regCom: 62, incCom: 62, cost: 66, shipping: 60, profit: 74 };
 // the Stock column is there only once an import has filled it
 const stockShown = () => items.some((x) => Number.isFinite(x.stock));
 if (colWidths.during === 115) delete colWidths.during; // old default → the new, roomier one
@@ -740,7 +740,7 @@ function renderHead() {
   condTh.className = "aux-h";
   condTh.textContent = "Cond.";
   condTh.title = "Read from the SKU — OPEN-BOX rows show Open Box";
-  condTh.style.width = "58px";
+  condTh.style.width = "52px";
   tr.appendChild(condTh);
   if (stockShown()) {
     const stockTh = document.createElement("th");
@@ -756,13 +756,13 @@ function renderHead() {
   bbTh.className = "aux-h num-h";
   bbTh.textContent = "Buy box";
   bbTh.title = "The buy box price, from the last scan";
-  bbTh.style.width = "72px";
+  bbTh.style.width = "68px";
   tr.appendChild(bbTh);
   const mtTh = document.createElement("th");
   mtTh.className = "aux-h";
   mtTh.textContent = "If matched";
   mtTh.title = "Your margin if During Incentive is set to the buy box price. “take” sets it.";
-  mtTh.style.width = "118px";
+  mtTh.style.width = "110px";
   tr.appendChild(mtTh);
 }
 // the list can be narrowed from the side column: to one group, and to one of the three
@@ -1343,7 +1343,7 @@ window.addEventListener("resize", () => {
 const side = $("side");
 const PANE_W = { list: 428, web: 600 };
 const paneKind = () => (paneMode === "market" ? "list" : "web");
-const paneFits = (w) => Math.round(Math.min(Math.max(w, 320), Math.max(320, window.innerWidth - 54 - 520)));
+const paneFits = (w) => Math.round(Math.min(Math.max(w, 320), Math.max(320, window.innerWidth - ($("rail")?.offsetWidth || 54) - 520)));
 function applyPaneWidth() {
   const saved = Number(localStorage.getItem("paneW." + paneKind()));
   document.body.style.setProperty("--pane-w", paneFits(saved >= 320 ? saved : PANE_W[paneKind()]) + "px");

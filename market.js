@@ -884,10 +884,10 @@ function renderPfCard() {
   const shown = (n) => (n > 0 ? String(Math.round(n * 100) / 100) : "");
   const inc = p.comField === "incCom";
   box.innerHTML = `<div class="d-card-head"><h4>Profit</h4><span class="m-muted" id="mPfAt"></span></div>
-    <div class="d-pf-body"><div class="d-kv">
-      <label for="mPfCost">cost</label><input class="d-in num" id="mPfCost" inputmode="decimal" value="${shown(p.cost)}" placeholder="0.00" />
-      <label for="mPfShip">shipping</label><input class="d-in num" id="mPfShip" inputmode="decimal" value="${shown(p.shipping)}" placeholder="0.00" />
-      <label for="mPfCom">commission</label><span class="d-pf-com"><input class="d-in num" id="mPfCom" inputmode="decimal" value="${String(Math.round(p.com * 100) / 100)}" /><i title="${inc ? "The During Incentive commission from your price list." : "This price is less than 4% under your Before price, so Walmart charges the regular commission."}">% · ${inc ? "incentive" : "regular"}</i></span>
+    <div class="d-pf-body"><div class="d-form">
+      <label class="d-f"><span>Cost</span><span class="d-box"><em>$</em><input class="d-in num" id="mPfCost" inputmode="decimal" value="${shown(p.cost)}" placeholder="0.00" /></span></label>
+      <label class="d-f"><span>Shipping</span><span class="d-box"><em>$</em><input class="d-in num" id="mPfShip" inputmode="decimal" value="${shown(p.shipping)}" placeholder="0.00" /></span></label>
+      <label class="d-f"><span>Commission</span><span class="d-box"><input class="d-in num" id="mPfCom" inputmode="decimal" value="${String(Math.round(p.com * 100) / 100)}" /><u title="${inc ? "The During Incentive commission from your price list." : "This price is less than 4% under your Before price, so Walmart charges the regular commission."}">% ${inc ? "incentive" : "regular"}</u></span></label>
     </div></div><div class="d-pf-res" id="mPfRes"></div>`;
   renderPfRes();
 }
@@ -901,7 +901,7 @@ function renderPfRes() {
   if (!(p.cost > 0)) { el.innerHTML = `<span class="m-muted">Type a cost to see your profit.</span>`; return; }
   const kind = p.profit < 0 ? "bad" : p.margin < MIN_MARGIN_PCT ? "warn" : "ok";
   const tag = kind === "bad" ? "Loss" : kind === "warn" ? `Under ${MIN_MARGIN_PCT}%` : p.at === "match" ? "OK to match" : "";
-  el.innerHTML = `<div><small>profit</small><b>${p.profit < 0 ? "−" : ""}$${money(Math.abs(p.profit))}</b></div><div><small>margin</small><b class="pc ${kind}">${p.margin < 0 ? "−" : ""}${Math.abs(p.margin).toFixed(1)}%</b></div>${tag ? `<span class="d-pf-tag ${kind}">${tag}</span>` : ""}`;
+  el.innerHTML = `<b class="v">${p.profit < 0 ? "−" : ""}$${money(Math.abs(p.profit))}</b><small>profit</small><b class="pc ${kind}">${p.margin < 0 ? "−" : ""}${Math.abs(p.margin).toFixed(1)}%</b><small>margin</small>${tag ? `<span class="d-pf-tag ${kind}">${tag}</span>` : ""}`;
 }
 // typing in one of the three boxes: the row's number changes at once, the answer follows,
 // the file is saved a moment later; leaving the box makes it one step for Ctrl+Z
@@ -1114,9 +1114,10 @@ function renderRpCard() {
   else {
     const v = rVal(sku);
     const names = [...new Set(Object.values(rpr.state).map((x) => x?.strategy).filter(Boolean))].sort();
-    body = `<div class="d-kv"><label for="mRpS">strategy</label><input class="d-in" id="mRpS" list="mRpStrategies" value="${esc(v.strategy)}" placeholder="No strategy" />
-      <label for="mRpMin">min</label><input class="d-in num" id="mRpMin" inputmode="decimal" value="${esc(v.min)}" />
-      <label for="mRpMax">max</label><input class="d-in num" id="mRpMax" inputmode="decimal" value="${esc(v.max)}" /></div>
+    body = `<div class="d-form">
+      <label class="d-f w3"><span>Strategy</span><span class="d-box"><input class="d-in" id="mRpS" list="mRpStrategies" value="${esc(v.strategy)}" placeholder="No strategy" /></span></label>
+      <label class="d-f"><span>Min</span><span class="d-box"><em>$</em><input class="d-in num" id="mRpMin" inputmode="decimal" value="${esc(v.min)}" /></span></label>
+      <label class="d-f"><span>Max</span><span class="d-box"><em>$</em><input class="d-in num" id="mRpMax" inputmode="decimal" value="${esc(v.max)}" /></span></label></div>
       <datalist id="mRpStrategies">${names.map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
   }
   box.innerHTML = `<div class="d-card-head"><h4>Repricer</h4></div><div class="d-rp-body">${body}<div id="mRpFoot"></div></div>`;
