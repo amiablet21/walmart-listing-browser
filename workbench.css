@@ -27,14 +27,25 @@ body.wb.dark {
   --wb-red: #E5746B; --wb-green: #7FC98A; --wb-amber: #E0B05A; --wb-status: #5660C9;
 }
 
-/* ---- the rail: the three tabs, on every screen ------------------------------------------- */
-body.wb #rail { all: revert; box-sizing: border-box; flex: 0 0 54px; height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; background: var(--wb-rail); border-right: 1px solid var(--wb-line); }
-body.wb #rail > * { all: revert; box-sizing: border-box; }
-body.wb #rail button { width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; color: var(--wb-dim); font: 11.5px var(--wb-mono); cursor: pointer; }
-body.wb #rail button:hover { color: var(--wb-text); background: var(--wb-soft); }
-body.wb #rail button.active { background: var(--wb-sel); color: var(--wb-text); box-shadow: inset 2px 0 0 var(--wb-acc); }
+/* ---- the rail: the three tabs, on every screen, each with its picture and its name --------
+   --wb-rail-w is its width: the status bar starts where it ends. In a small window it folds
+   down to the pictures alone. */
+body.wb { --wb-rail-w: 150px; }
+body.wb #rail { all: revert; box-sizing: border-box; flex: 0 0 var(--wb-rail-w); height: 100vh; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 12px 8px; background: var(--wb-rail); border-right: 1px solid var(--wb-line); }
+/* (not the shapes inside a picture: starting those again would also wipe the sizes and outlines they are drawn from) */
+body.wb #rail *:not(svg *) { all: revert; box-sizing: border-box; }
+body.wb #rail button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: var(--wb-mut); font: 13px/1.45 "Geist", "Inter", "Segoe UI", system-ui, sans-serif; text-align: left; white-space: nowrap; cursor: pointer; }
+body.wb #rail button svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+body.wb #rail button:hover { background: var(--wb-soft); color: var(--wb-text); }
+body.wb #rail button.active { background: var(--wb-sel); color: var(--wb-text); }
+body.wb #rail button.active svg { color: var(--wb-acc-text); }
 body.wb #rail .rail-sp { flex: 1; }
-body.wb #rail #railSet { font-size: 15px; }
+@media (max-width: 1180px) {
+  body.wb { --wb-rail-w: 54px; }
+  body.wb #rail { padding: 12px 7px; }
+  body.wb #rail button { justify-content: center; padding: 10px 0; }
+  body.wb #rail button span { display: none; }
+}
 /* the tabs live in the rail now: the copies in the older headers are put away */
 body.wb .app-head .app-tabs { display: none; }
 /* Market: the rail and the side column do the old header's work */
@@ -47,7 +58,7 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   background: var(--wb-win); color: var(--wb-text); font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums;
 
   /* a clean start for everything inside the Market's own parts */
-  & .wbx, & .wbx *, & .wbx::before, & .wbx::after, & .wbx *::before, & .wbx *::after { all: revert; box-sizing: border-box; }
+  & .wbx, & .wbx *:not(svg *), & .wbx::before, & .wbx::after, & .wbx *::before, & .wbx *::after { all: revert; box-sizing: border-box; }
   & .wbx button, & .wbx input, & .wbx textarea { font: inherit; color: inherit; }
   & .wbx button { cursor: pointer; }
   & .wbx button:disabled { cursor: default; }
@@ -310,11 +321,11 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
 
   /* a narrower window: the table gives up "Held by", then "Yours" */
   & .wb-mid:is(.wbx, .wbx *) { container-type: inline-size; }
-  @container (max-width: 820px) {
+  @container (max-width: 700px) {
     & .wb-row:is(.wbx, .wbx *) { grid-template-columns: 30px minmax(0, 1fr) 78px 78px 122px 70px; }
     & .wb-row:is(.wbx, .wbx *) .hd { display: none; }
   }
-  @container (max-width: 600px) {
+  @container (max-width: 540px) {
     & .wb-row:is(.wbx, .wbx *) { grid-template-columns: 26px minmax(0, 1fr) 74px 112px 62px; }
     & .wb-row:is(.wbx, .wbx *) > :nth-child(3) { display: none; }
   }
@@ -349,7 +360,7 @@ body.wb #side .app-head .badge { display: none; }
 body.wb #side#side#side { flex: 1 1 auto; width: auto !important; min-width: 0; display: flex; flex-direction: row; padding-bottom: 28px; box-sizing: border-box; }
 body.wb #side#side#side > .pl-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; background: var(--wb-mid); }
 body.wb #side#side#side .app-head { display: none; }
-body.wb #side#side#side #plSide { width: 216px; }
+body.wb #side#side#side #plSide { width: 190px; }
 body.wb.pane-closed #side#side#side #paneOpenBtn { display: flex; }
 body.wb #detail#detail#detail { flex: 0 0 var(--pane-w, 428px); width: var(--pane-w, 428px); min-width: 0; padding-bottom: 28px; box-sizing: border-box; background: var(--wb-pane); }
 body.wb #splitBar#splitBar { flex: 0 0 5px; background: var(--wb-win); }
@@ -369,8 +380,8 @@ body.wb #sheet td.match .take { border: 0; background: none; padding: 0; font: i
 body.wb #sheet .sku-row.sel td.match .dim { color: inherit; opacity: .7; }
 
 /* ---- the status bar: along the bottom of every tab ---------------------------------------- */
-body.wb #wbBar { all: revert; box-sizing: border-box; position: fixed; left: 54px; right: 0; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 20px; height: 28px; padding: 0 14px; background: var(--wb-status); color: #fff; font: 12px/1.45 "Geist", "Inter", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
-body.wb #wbBar * { all: revert; box-sizing: border-box; }
+body.wb #wbBar { all: revert; box-sizing: border-box; position: fixed; left: var(--wb-rail-w); right: 0; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 20px; height: 28px; padding: 0 14px; background: var(--wb-status); color: #fff; font: 12px/1.45 "Geist", "Inter", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+body.wb #wbBar *:not(svg *) { all: revert; box-sizing: border-box; }
 body.wb #wbBar b { font-weight: 400; font-family: var(--wb-mono); margin-right: 4px; opacity: .85; }
 body.wb #wbBar .wb-stat { display: flex; align-items: center; gap: 20px; min-width: 0; }
 body.wb #wbBar .who i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #fff; }
