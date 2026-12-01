@@ -712,12 +712,14 @@ function renderPanel() {
       <div class="d-col">
         <div class="m-card d-rp" id="mRpCard"></div>
         <div class="m-card d-incbox"><div class="d-card-head"><h4>Incentive</h4></div><div class="d-inc">${incHtml}</div></div>
+        <div class="m-card d-pf" id="mPfCard"></div>
         ${mStoreEditing
           ? `<div class="m-store editing"><span class="m-muted">Your store on Walmart:</span><input id="mStoreInput" type="text" value="${esc(myStore)}" placeholder="Exactly as Walmart shows it" aria-label="Your store name on Walmart" /><span class="m-edit-actions"><button id="mStoreSave" class="primary">Save</button><button id="mStoreCancel">Cancel</button></span></div>`
           : `<div class="m-store"><span class="m-muted">Your store on Walmart:</span> <b>${esc(myStore)}</b> <a href="#" id="mStoreEdit">change</a></div>`}
       </div>
     </div>`;
   renderRpCard();
+  renderPfCard();
   // wiring
   const note = p.querySelector("#mNote");
   let noteTimer = null;
@@ -792,6 +794,89 @@ function renderPanel() {
 }
 
 function saveQuiet() { window.api.saveItems(items); }
+
+// ---- profit at the buy box price (the box under Incentive) ----------------------------
+// Cost, shipping and commission are the row's own numbers from the Incentive price list,
+// so a number typed here is the one the price list shows, and the other way round.
+const MIN_MARGIN_PCT = 10; // the least profit margin worth matching the buy box for
+function profitFacts(i) {
+  const f = rowFacts(i);
+  // the price the sum is done at: the buy box price, or ours while no buy box has been read
+  const price = f.bb ? f.bb.price : f.during > 0 ? f.during : null;
+  const at = !f.bb ? "yours" : f.mine ? "holding" : "match";
+  // Walmart's low incentive commission counts only for a price at least 4% under the Before
+  // price (MIN_REDUCTION_PCT, as on the price list); above that it charges the regular one
+  const before = safe(i, "before");
+  const comField = before > 0 && price != null && price > before * (1 - MIN_REDUCTION_PCT / 100) + 0.005 ? "regCom" : "incCom";
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  const cost = num(safe(i, "cost")), shipping = num(safe(i, "shipping")), com = num(safe(i, comField));
+  const ready = price != null && cost > 0;
+  const profit = ready ? price * (1 - com / 100) - cost - shipping : null;
+  return { price, at, comField, cost, shipping, com, profit, margin: ready ? (profit / price) * 100 : null };
+}
+function renderPfCard() {
+  const box = $("mPfCard");
+  if (!box) return;
+  if (!items[mSelected]) { box.innerHTML = ""; return; }
+  const p = profitFacts(mSelected);
+  const shown = (n) => (n > 0 ? String(Math.round(n * 100) / 100) : "");
+  const inc = p.comField === "incCom";
+  box.innerHTML = `<div class="d-card-head"><h4>Profit</h4><span class="m-muted" id="mPfAt"></span></div>
+    <div class="d-pf-body"><div class="d-kv">
+      <label for="mPfCost">cost</label><input class="d-in num" id="mPfCost" inputmode="decimal" value="${shown(p.cost)}" placeholder="0.00" />
+      <label for="mPfShip">shipping</label><input class="d-in num" id="mPfShip" inputmode="decimal" value="${shown(p.shipping)}" placeholder="0.00" />
+      <label for="mPfCom">commission</label><span class="d-pf-com"><input class="d-in num" id="mPfCom" inputmode="decimal" value="${String(Math.round(p.com * 100) / 100)}" /><i title="${inc ? "The During Incentive commission from your price list." : "This price is less than 4% under your Before price, so Walmart charges the regular commission."}">% · ${inc ? "incentive" : "regular"}</i></span>
+    </div></div><div class="d-pf-res" id="mPfRes"></div>`;
+  renderPfRes();
+}
+// the answer under the three boxes (drawn again on every key, the boxes are left alone)
+function renderPfRes() {
+  const el = $("mPfRes"), at = $("mPfAt");
+  if (!el || !items[mSelected]) return;
+  const p = profitFacts(mSelected);
+  if (at) at.textContent = p.price == null ? "" : `${p.at === "match" ? "if you match the buy box" : p.at === "holding" ? "at your buy box price" : "at your price"} · ${fmt(p.price)}`;
+  if (p.price == null) { el.innerHTML = `<span class="m-muted">Not scanned yet.</span>`; return; }
+  if (!(p.cost > 0)) { el.innerHTML = `<span class="m-muted">Type a cost to see your profit.</span>`; return; }
+  const kind = p.profit < 0 ? "bad" : p.margin < MIN_MARGIN_PCT ? "warn" : "ok";
+  const tag = kind === "bad" ? "Loss" : kind === "warn" ? `Under ${MIN_MARGIN_PCT}%` : p.at === "match" ? "OK to match" : "";
+  el.innerHTML = `<div><small>profit</small><b>${p.profit < 0 ? "−" : ""}$${money(Math.abs(p.profit))}</b></div><div><small>margin</small><b class="pc ${kind}">${p.margin < 0 ? "−" : ""}${Math.abs(p.margin).toFixed(1)}%</b></div>${tag ? `<span class="d-pf-tag ${kind}">${tag}</span>` : ""}`;
+}
+// typing in one of the three boxes: the row's number changes at once, the answer follows,
+// the file is saved a moment later; leaving the box makes it one step for Ctrl+Z
+let pfBefore = null, pfTimer = null;
+const pfBox = (t) => (t && /^mPf(Cost|Ship|Com)$/.test(t.id || "") ? t : null);
+$("mPanel").addEventListener("focusin", (e) => { if (pfBox(e.target)) pfBefore = JSON.stringify(items); });
+$("mPanel").addEventListener("keydown", (e) => {
+  if (!pfBox(e.target)) return;
+  e.stopPropagation(); // the sheet's and the tab's shortcuts stay out of these boxes
+  if (e.key === "Enter") e.target.blur();
+});
+$("mPanel").addEventListener("input", (e) => {
+  const box = pfBox(e.target), it = items[mSelected];
+  if (!box || !it) return;
+  const t = box.value.trim();
+  const field = box.id === "mPfCost" ? "cost" : box.id === "mPfShip" ? "shipping" : profitFacts(mSelected).comField;
+  const n = Number(t.replace(/[$,%\s]/g, ""));
+  const ok = t === "" ? box.id !== "mPfCom" : Number.isFinite(n) && n >= 0 && (box.id !== "mPfCom" || n < 100);
+  box.classList.toggle("bad", !ok);
+  if (!ok) return; // a half-typed or impossible number changes nothing
+  it[field] = t === "" ? 0 : n;
+  renderPfRes();
+  clearTimeout(pfTimer);
+  pfTimer = setTimeout(saveQuiet, 400);
+});
+$("mPanel").addEventListener("change", (e) => {
+  if (!pfBox(e.target)) return;
+  clearTimeout(pfTimer);
+  if (pfBefore && JSON.stringify(items) !== pfBefore) {
+    undoStack.push(JSON.parse(pfBefore));
+    if (undoStack.length > 100) undoStack.shift();
+    redoStack = [];
+    saveQuiet();
+    if (mktPane()) baseRender(); // the price list beside this panel shows the new number
+  }
+  pfBefore = JSON.stringify(items);
+});
 
 // ---- a seller's price as your min or max ---------------------------------------------
 // Click a seller in the table: a small pop-up offers to make that price the
