@@ -252,6 +252,11 @@ function mergeGroupAmz() {
 }
 
 // ---- per-row facts -------------------------------------------------------------
+// Amazon is switched off (asked for on 2026-11-30: "remove amazon from all the views"): no
+// Amazon box on a listing, no Amazon step in a scan, no Amazon part in the end-of-scan
+// summary, and a cheaper Amazon price no longer colours a row. The links people saved stay
+// in their data; set this to true to bring all of it back.
+const AMAZON_ON = false;
 function amzList(it) { return Array.isArray(it.amz) ? it.amz : []; }
 function amzLow(it) {
   const ps = amzList(it).map((a) => a.price).filter((p) => Number.isFinite(p) && p > 0);
@@ -320,14 +325,14 @@ function rowFactsNow(i) {
   const mine = !!(bb && (bb.seller ? isMyStore(bb.seller) : api && api.currentPrice != null && api.currentPrice <= bb.price + 0.005));
   const known = !!(bb && (bb.seller || (api && api.currentPrice != null)));
   const lost = known && !mine;
-  const low = amzLow(it);
+  const low = AMAZON_ON ? amzLow(it) : null;
   const cheaper = low != null && during > 0 && low < during - 0.005;
   const sellers = wmSellers(it);
   const wmLow = sellers.length ? Math.min(...sellers.map((s) => s.price)) : (bb ? bb.price : null);
   const me = sellers.find((s) => s.mine) || null;
   const edge = cheaper ? "red" : lost ? "amber" : bb && mine ? "green" : "none";
   const wmMissed = !!(it.buyBox?.failed && !bb);
-  const amzMissed = amzList(it).some((a) => !a.manual && a.asin && (a.failed || a.robot));
+  const amzMissed = AMAZON_ON && amzList(it).some((a) => !a.manual && a.asin && (a.failed || a.robot));
   return { it, during, bb, api, mine, lost, known, low, cheaper, sellers, wmLow, edge, linked: amzList(it).length, missed: wmMissed || amzMissed,
     rp: rpRow, me, rank: me ? me.rank : null, oos: !!it.buyBox?.oos, wf: wfOf(it) };
 }
@@ -531,7 +536,7 @@ function renderScanBar() {
 function renderPanel() {
   const p = $("mPanel");
   const i = mSelected;
-  if (i < 0 || !items[i]) { p.innerHTML = `<div class="m-panel-empty">Click a row to see its Walmart sellers and Amazon listings.</div>`; return; }
+  if (i < 0 || !items[i]) { p.innerHTML = `<div class="m-panel-empty">Click a row to see its Walmart sellers.</div>`; return; }
   const f = rowFacts(i);
   const it = f.it;
   const list = amzList(it);
@@ -691,14 +696,14 @@ function renderPanel() {
           <div class="d-card-head"><h4>Sellers</h4>${f.oos ? `<span class="m-st n">Out of stock</span>` : ""}<span class="m-muted">${f.sellers.length ? `${f.sellers.length} seller${f.sellers.length === 1 ? "" : "s"}` : ""}</span></div>
           ${sellBody}${sellersNote}${raiseHtml}
         </div>
-        <div class="m-card d-amz">
+        ${AMAZON_ON ? `<div class="m-card d-amz">
           <div class="d-card-head"><h4>Amazon</h4><span class="m-muted">${list.length ? `${list.length} listing${list.length === 1 ? "" : "s"} linked` : "no listings linked"}${sibs.length ? ` · shared by ${sibs.length + 1} Walmart SKUs` : ""}</span></div>
           ${amzHtml}
           <div class="m-add">
             <input id="mLinkInput" type="text" placeholder="Paste an Amazon URL or ASIN to add a listing" aria-label="Add Amazon listing" />
             <button id="mLinkBtn">Add listing</button>
           </div>
-        </div>
+        </div>` : ""}
         <div class="m-card m-notes">
           <div class="d-card-head"><h4>Notes</h4><span class="m-muted" id="mNoteState"></span></div>
           <textarea id="mNote" rows="3" placeholder="Anything you want to remember about this SKU…" aria-label="Notes for this SKU">${esc(it.note || "")}</textarea>
@@ -814,20 +819,20 @@ function openSellPop(e, price, seller) {
 document.addEventListener("click", (e) => { if (!e.target.closest("#mSellPop") && !e.target.closest(".d-sellers tbody tr")) closeSellPop(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSellPop(); }, true);
 
-// ---- regular look / terminal look / dark terminal ---------------------------------------
-// One switch in the header (or T) steps through the three. The choice is kept
-// between launches. The dark terminal is the terminal look in dark navy: the
-// same layout, other colours (term-dark.css, made by tools/make-term-dark.js).
-// (A separate dark layout was tried in v0.13.0 and taken out; whoever had it picked gets the dark terminal.)
-const VIEW_SAVED = { regular: "regular", term: "terminal", termdark: "terminal-dark" };
-let viewName = { terminal: "term", "terminal-dark": "termdark", dark: "termdark" }[localStorage.getItem("viewMode")] || "regular";
-let termView = viewName !== "regular"; // both terminal looks share the terminal layout
-const VIEW_LABEL = { regular: "Regular view", term: "Terminal view", termdark: "Dark terminal" };
-const viewOrder = () => ["regular", "term", "termdark"];
+// ---- the terminal look, light or dark ---------------------------------------------------
+// The terminal layout is the only one (asked for on 2026-12-01: "I only want the terminal
+// view from now on"). The switch in the header (or T) goes between its light and its dark
+// colours; the choice is kept between launches. The dark one is the same layout in dark
+// colours (term-dark.css, made by tools/make-term-dark.js). The older "regular" look is no
+// longer offered: its styles are still the base the terminal look is written on top of.
+const VIEW_SAVED = { term: "terminal", termdark: "terminal-dark" };
+let viewName = { "terminal-dark": "termdark", dark: "termdark" }[localStorage.getItem("viewMode")] || "term";
+let termView = true; // (kept for the code that asks; it is always the terminal layout now)
+const VIEW_LABEL = { term: "Light view", termdark: "Dark view" };
+const viewOrder = () => ["term", "termdark"];
 const viewNext = () => { const o = viewOrder(); return o[(o.indexOf(viewName) + 1) % o.length]; };
 function applyView() {
-  termView = viewName !== "regular";
-  document.body.classList.toggle("term", termView);
+  document.body.classList.add("term");
   document.body.classList.toggle("dark", viewName === "termdark");
   $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = VIEW_LABEL[viewNext()];
 }
@@ -1262,7 +1267,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
     if (mScan.stop) { at++; break; }
     // every Amazon listing linked to any row with this item ID
     const entries = [];
-    for (const i of rowsFor) for (const a of amzList(items[i])) if (!a.manual && a.asin) entries.push(a);
+    if (AMAZON_ON) for (const i of rowsFor) for (const a of amzList(items[i])) if (!a.manual && a.asin) entries.push(a);
     for (let n = 0; n < entries.length; n++) {
       if (mScan.stop) break;
       const a = entries[n];
@@ -1462,8 +1467,8 @@ function renderApiBtn() {
     : "Connect your Walmart seller API keys — the scan then adds win rates and suggested prices";
   const scan = $("mScanBtn");
   if (scan) scan.title = apiReady()
-    ? "Pull win rates from the Walmart API, read each listing's buy box price and holder, then each linked Amazon listing"
-    : "Read each listing's Walmart buy box price and who holds it, then each linked Amazon listing";
+    ? `Pull win rates from the Walmart API, then read each listing's buy box price and holder${AMAZON_ON ? ", then each linked Amazon listing" : ""}`
+    : `Read each listing's Walmart buy box price and who holds it${AMAZON_ON ? ", then each linked Amazon listing" : ""}`;
 }
 async function refreshApiSettings() {
   try { apiSettings = await window.api.getApiSettings(); } catch { /* keep defaults */ }
@@ -1732,10 +1737,13 @@ function marketRows(indices) {
 $("mExportBtn").addEventListener("click", async () => {
   const shown = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
   if (!shown.length) { alert("No rows are shown to export."); return; }
-  const head = ["SKU", "Item ID", "Our Price", "Buy Box", "Buy Box Price", "Buy Box Seller", "My Listed Price", "My Rank", "Sellers", "Above Buy Box By",
+  const cols = ["SKU", "Item ID", "Our Price", "Buy Box", "Buy Box Price", "Buy Box Seller", "My Listed Price", "My Rank", "Sellers", "Above Buy Box By",
     "Lowest Other Seller", "Lowest Other Price", "Walmart-funded", "Amazon Buy Box", "Checked", "Notes"];
+  // while Amazon is switched off its column is left out of the file: heading, cells and width together
+  const amzCol = cols.indexOf("Amazon Buy Box");
+  const cut = (row) => (AMAZON_ON ? row : row.filter((_, k) => k !== amzCol));
   const name = `market-${mFilter === "all" && !mSearch ? "all" : FILTER_NAME[mFilter] || "shown"}`;
-  const res = await window.api.exportSheet({ head, rows: marketRows(shown), name, widths: [30, 14, 12, 12, 14, 24, 14, 9, 9, 16, 24, 16, 15, 14, 20, 30] });
+  const res = await window.api.exportSheet({ head: cut(cols), rows: marketRows(shown).map(cut), name, widths: cut([30, 14, 12, 12, 14, 24, 14, 9, 9, 16, 24, 16, 15, 14, 20, 30]) });
   finishExport(res, shown.length);
 });
 
@@ -1776,7 +1784,8 @@ function showSummary() {
     ({ f, r }) => [f.it.sku, f.it.itemId, r.current, r.nextSeller, r.next, r.gap, Math.round(r.gapPct * 10) / 10, r.target],
     "raise-prices", [26, 14, 12, 24, 16, 10, 10, 16], $("mRaiseCsv"), $("mRaiseXlsx"));
 
-  // Amazon: cheaper than you
+  // Amazon: cheaper than you (the whole part is left out while Amazon is switched off)
+  $("mSumAmz").classList.toggle("hidden", !AMAZON_ON);
   const rows = summaryRows();
   const box = $("mSumRows");
   $("mSumText").textContent = rows.length
