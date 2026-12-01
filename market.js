@@ -30,7 +30,8 @@ dockListing = function () {
 };
 const baseRender = render;
 render = function () {
-  baseRender();
+  factsMemo = new Map();
+  try { baseRender(); } finally { factsMemo = null; }
   if (inMarket()) renderMarket();
   else if (mktPane()) { if (!rpTyping()) paneMarketDraw(); }
   else paneMarketOff(); // the pane was closed, or switched back to the Walmart page

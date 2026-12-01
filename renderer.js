@@ -142,7 +142,9 @@ function getRaw(i, field) {
 // ---- column widths (drag the edge of a header to resize) -------------------
 let colWidths = {};
 try { colWidths = JSON.parse(localStorage.getItem("colWidths") || "{}") || {}; } catch { colWidths = {}; }
-const DEFAULT_W = { sku: 190, itemId: 115, before: 95, during: 160, change: 85, pct: 85, regCom: 90, incCom: 90, cost: 85, shipping: 85, profit: 95 };
+const DEFAULT_W = { sku: 164, itemId: 110, before: 98, during: 92, change: 80, pct: 72, regCom: 66, incCom: 66, cost: 70, shipping: 66, profit: 78 };
+// the Stock column is there only once an import has filled it
+const stockShown = () => items.some((x) => Number.isFinite(x.stock));
 if (colWidths.during === 115) delete colWidths.during; // old default → the new, roomier one
 const colW = (f) => colWidths[f] || DEFAULT_W[f] || 110;
 
@@ -181,6 +183,15 @@ function addResizeHandle(th, field) {
 let hiddenCols = new Set();
 try { hiddenCols = new Set(JSON.parse(localStorage.getItem("hiddenCols") || "[]")); } catch { hiddenCols = new Set(); }
 const saveHidden = () => localStorage.setItem("hiddenCols", JSON.stringify([...hiddenCols]));
+// The Workbench price list starts with the columns of its design: Item ID and the two
+// commission columns are put away, so the prices, cost, profit and the buy box fit on screen
+// (the listing beside the list shows the item ID). Done once; right-click a column header →
+// "Unhide all columns" brings them back, and after that they stay.
+if (localStorage.getItem("wbCols") !== "1") {
+  ["itemId", "regCom", "incCom"].forEach((f) => hiddenCols.add(f));
+  saveHidden();
+  localStorage.setItem("wbCols", "1");
+}
 
 // Column DISPLAY order — columns can be dragged and inserted anywhere, but
 // this is presentation only: field letters (C=Before, …) and the exported
@@ -691,9 +702,9 @@ function renderHead() {
   $("sheet").style.setProperty("--rn-w", rn.style.width);
   $("sheet").classList.toggle("sticky-sku", visibleOrder()[0] === "sku");
   const BASE_TITLE = {
-    sku: "SKU", itemId: "Item ID", before: "Before Price", during: "During Incentive",
-    change: "$ Change", pct: "% Change", regCom: "Reg Comm %", incCom: "Incent Comm %",
-    cost: "Cost", shipping: "Shipping", profit: "Profit",
+    sku: "SKU", itemId: "Item ID", before: "Before", during: "During",
+    change: "$ change", pct: "% change", regCom: "Reg %", incCom: "Inc %",
+    cost: "Cost", shipping: "Ship", profit: "Profit",
   };
   for (const f of visibleOrder()) {
     const th = document.createElement("th");
@@ -729,15 +740,35 @@ function renderHead() {
   condTh.className = "aux-h";
   condTh.textContent = "Cond.";
   condTh.title = "Read from the SKU — OPEN-BOX rows show Open Box";
-  condTh.style.width = "64px";
+  condTh.style.width = "58px";
   tr.appendChild(condTh);
-  const stockTh = document.createElement("th");
-  stockTh.className = "aux-h num-h";
-  stockTh.textContent = "Stock";
-  stockTh.title = "Filled by importing a file with a Stock column (matched by header name)";
-  stockTh.style.width = "58px";
-  tr.appendChild(stockTh);
+  if (stockShown()) {
+    const stockTh = document.createElement("th");
+    stockTh.className = "aux-h num-h";
+    stockTh.textContent = "Stock";
+    stockTh.title = "Filled by importing a file with a Stock column (matched by header name)";
+    stockTh.style.width = "58px";
+    tr.appendChild(stockTh);
+  }
+  // from the last market scan (display only, like the two above): the buy box price, and
+  // the margin left if During is set to it — with "take" to do just that
+  const bbTh = document.createElement("th");
+  bbTh.className = "aux-h num-h";
+  bbTh.textContent = "Buy box";
+  bbTh.title = "The buy box price, from the last scan";
+  bbTh.style.width = "72px";
+  tr.appendChild(bbTh);
+  const mtTh = document.createElement("th");
+  mtTh.className = "aux-h";
+  mtTh.textContent = "If matched";
+  mtTh.title = "Your margin if During Incentive is set to the buy box price. “take” sets it.";
+  mtTh.style.width = "118px";
+  tr.appendChild(mtTh);
 }
+// the list can be narrowed from the side column: to one group, and to one of the three
+// "if you match" piles (neither is remembered between launches)
+let sheetSec = "", sheetPf = "";
+const escH = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const NUM_FIELDS = new Set(["before", "during", "change", "pct", "regCom", "incCom", "cost", "shipping", "profit"]);
 
 // drag a header to reorder columns (display only — letters stay put)
@@ -784,7 +815,7 @@ function render() {
   if (!items.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = visibleOrder().length + 3;
+    td.colSpan = visibleOrder().length + 4 + (stockShown() ? 1 : 0);
     const btn = document.createElement("button");
     btn.className = "linkish";
     btn.textContent = "+ Add a row";
@@ -805,12 +836,17 @@ function render() {
   });
   const secCounts = {};
   for (const k of ks) secCounts[k.secName] = (secCounts[k.secName] || 0) + 1;
-  const groupCols = visibleOrder().length + 2; // field columns + Cond. + Stock
-  const folds = !findTerm;                     // searching looks through folds
+  const groupCols = visibleOrder().length + 3 + (stockShown() ? 1 : 0); // field columns + Cond. (+ Stock) + Buy box + If matched
+  const folds = !findTerm && !sheetPf;         // searching, and an "if you match" pile, look through folds
+  if (sheetSec && !secCounts[sheetSec]) sheetSec = ""; // that group is gone
+  const market = typeof rowFacts === "function" && typeof pfOf === "function"; // (market.js loads after this file)
+  const pfCount = { pfok: 0, pflow: 0, pfnone: 0 };
+  let shownRows = 0;
   let lastSec = null, lastMod = null;
   const mkGroupRow = (cls, html, folded, onClick) => {
     const tr = document.createElement("tr");
     tr.className = cls + (folded ? " closed" : "");
+    tr.dataset.grp = cls;
     tr.innerHTML = `<td class="rn"></td><td class="grp" colspan="${groupCols}">${html}</td>`;
     tr.addEventListener("click", onClick);
     tb.appendChild(tr);
@@ -841,7 +877,11 @@ function render() {
         });
       if (secFolded) row.classList.add("hidden");
     }
-    const rowHidden = secFolded || (folds && foldedMods.has(modKey));
+    const mk = market ? rowFacts(i) : null;
+    const pile = market ? pfOf(i) : null;
+    if (pile) pfCount[pile]++;
+    const rowHidden = secFolded || (folds && foldedMods.has(modKey)) || (sheetSec && k.secName !== sheetSec) || (sheetPf && pile !== sheetPf);
+    if (!rowHidden) shownRows++;
     const tr = document.createElement("tr");
     tr.className = "sku-row" + (i === selected ? " sel" : "") + (rowHidden ? " hidden" : "");
     tr.draggable = true;
@@ -909,7 +949,31 @@ function render() {
     stockTd.className = "num stk" + (it.stock === 0 ? " zero" : "");
     stockTd.dataset.col = "stock";
     stockTd.textContent = Number.isFinite(it.stock) ? it.stock.toLocaleString("en-US") : "";
-    tr.appendChild(stockTd);
+    if (stockShown()) tr.appendChild(stockTd);
+    // the buy box price from the last scan, and the margin left if During matched it
+    const bbTd = document.createElement("td");
+    bbTd.className = "num bbx";
+    bbTd.dataset.col = "bb";
+    bbTd.textContent = mk?.bb ? money(mk.bb.price) : "";
+    tr.appendChild(bbTd);
+    const mtTd = document.createElement("td");
+    mtTd.className = "match";
+    mtTd.dataset.col = "match";
+    if (mk?.bb && mk.mine) mtTd.innerHTML = `<span class="dim">you hold it</span>`;
+    else if (mk?.bb) {
+      const p = profitFacts(i);
+      const kind = p.margin == null ? "" : p.profit < 0 ? "bad" : p.margin < MIN_MARGIN_PCT ? "warn" : "ok";
+      const same = Math.abs(safe(i, "during") - mk.bb.price) < 0.005;
+      mtTd.innerHTML = (p.margin == null ? `<span class="dim">no cost</span>` : `<b class="${kind}">${p.margin < 0 ? "−" : ""}${Math.abs(p.margin).toFixed(1)}%</b>`)
+        + (same ? `<span class="dim">matched</span>` : `<button type="button" class="take" title="Set During Incentive to the buy box price (${money(mk.bb.price)})">take</button>`);
+      mtTd.querySelector(".take")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selected = i;
+        activeCell = { i, field: "during" };
+        applyBuyBox(i);
+      });
+    }
+    tr.appendChild(mtTd);
     // mark formula cells (dotted underline + the formula as a tooltip)
     FIELD_ORDER.filter((f) => f !== "sku" && f !== "itemId").forEach((f) => {
       const raw = getRaw(i, f);
@@ -988,7 +1052,46 @@ function render() {
 
   decorateBeforeSuggestion(tb);
   renderDetailBar();
+  // a group header with none of its rows on show is put away too (the list is narrowed)
+  if (sheetSec || sheetPf) {
+    let rowsInMod = 0, rowsInSec = 0;
+    for (let r = tb.lastElementChild; r; r = r.previousElementSibling) {
+      if (r.classList.contains("sku-row")) { if (!r.classList.contains("hidden")) { rowsInMod++; rowsInSec++; } }
+      else if (r.dataset.grp === "modr") { r.classList.toggle("hidden", !rowsInMod); rowsInMod = 0; }
+      else if (r.dataset.grp === "secr") { r.classList.toggle("hidden", !rowsInSec); rowsInSec = 0; rowsInMod = 0; }
+    }
+  }
+  // the side column: the groups, and the three "if you match" piles, each with its count
+  const secs = [...new Set(ks.map((k) => k.secName))];
+  $("plGroups").innerHTML = [["", "All", items.length], ...secs.map((n) => [n, n, secCounts[n]])]
+    .map(([key, name, n]) => `<button type="button" data-sec="${escH(key)}"${key === sheetSec ? ' class="active"' : ""}><span>${escH(name)}</span><span class="n">${n}</span></button>`).join("");
+  $("plPf").querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.pf === sheetPf);
+    b.querySelector(".n").textContent = market ? String(pfCount[b.dataset.pf]) : "";
+  });
+  $("plCount").textContent = items.length ? (sheetSec || sheetPf ? `${shownRows} of ${items.length} rows` : `${items.length} rows`) : "";
+  // the status bar, while this tab is the one on screen
+  if (typeof appTab === "undefined" || appTab === "sheet") {
+    const cur = items[selected];
+    $("wbStat").innerHTML = `${typeof myStore === "string" && myStore ? `<span class="who"><i></i>${escH(myStore)}</span>` : ""}<span>${items.length} rows</span>${cur ? `<span>row ${selected + 2} · ${escH(cur.sku || cur.itemId || "")}</span>` : ""}`;
+  }
 }
+$("plGroups").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-sec]");
+  if (!b) return;
+  sheetSec = b.dataset.sec;
+  if (!sheetSec) sheetPf = ""; // "All" shows everything again
+  if (sheetSec && foldedSecs.delete(sheetSec)) saveFolds();
+  render();
+  document.querySelector(".sheet-wrap").scrollTop = 0;
+});
+$("plPf").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-pf]");
+  if (!b) return;
+  sheetPf = sheetPf === b.dataset.pf ? "" : b.dataset.pf;
+  render();
+  document.querySelector(".sheet-wrap").scrollTop = 0;
+});
 
 function renderDetailBar() {
   const it = items[selected];
@@ -1209,6 +1312,7 @@ document.querySelectorAll("#modeSeg .seg-btn").forEach((b) => {
     paneMode = b.dataset.mode;
     localStorage.setItem("paneMode", paneMode);
     renderModeSeg();
+    applyPaneWidth();
     dockListing();
   });
 });
@@ -1227,31 +1331,39 @@ function select(i) {
 let resizeTimer = null;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => dockListing(), 60);
+  resizeTimer = setTimeout(() => { applyPaneWidth(); dockListing(); }, 60);
 });
 
 // ---- resizable split -------------------------------------------------------
 // The Walmart pane is a native view that swallows mouse events, so it is
 // hidden while dragging and re-docked at the new size on release.
+// The right side has a width of its own and the list takes the rest. Two widths are kept:
+// one for the listing (it reads best narrow) and one for the Walmart and Seller Center
+// pages (they want more room). Dragging the bar changes the one in use.
 const side = $("side");
-{
-  const w = Number(localStorage.getItem("sideWidth"));
-  if (w >= 340) side.style.width = Math.min(w, window.innerWidth - 320) + "px";
+const PANE_W = { list: 428, web: 600 };
+const paneKind = () => (paneMode === "market" ? "list" : "web");
+const paneFits = (w) => Math.round(Math.min(Math.max(w, 320), Math.max(320, window.innerWidth - 54 - 520)));
+function applyPaneWidth() {
+  const saved = Number(localStorage.getItem("paneW." + paneKind()));
+  document.body.style.setProperty("--pane-w", paneFits(saved >= 320 ? saved : PANE_W[paneKind()]) + "px");
 }
+applyPaneWidth();
 $("splitBar").addEventListener("mousedown", (e) => {
   e.preventDefault();
   window.api.hideListing();
   document.body.classList.add("resizing");
+  let w = null;
   const move = (ev) => {
-    const w = Math.min(Math.max(ev.clientX, 340), window.innerWidth - 320);
-    side.style.width = w + "px";
-    if (paneMode === "market") dockListing(); // the Market scan follows the bar as it moves
+    w = paneFits(window.innerWidth - ev.clientX - 3);
+    document.body.style.setProperty("--pane-w", w + "px");
+    if (paneMode === "market") dockListing(); // the listing follows the bar as it moves
   };
   const up = () => {
     document.removeEventListener("mousemove", move);
     document.removeEventListener("mouseup", up);
     document.body.classList.remove("resizing");
-    localStorage.setItem("sideWidth", parseInt(side.style.width, 10) || 680);
+    if (w != null) localStorage.setItem("paneW." + paneKind(), String(w));
     dockListing();
   };
   document.addEventListener("mousemove", move);
@@ -1851,6 +1963,8 @@ $("redoBtn").addEventListener("click", () => redo());
 // shortcuts, and right-click menus cover all of those actions)
 
 $("saveBtn").addEventListener("click", () => persist());
+$("plFind").addEventListener("click", () => openFind());
+$("plIncentive").addEventListener("click", () => openIncentiveModal());
 
 async function exportRegular() {
   const round2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : "");

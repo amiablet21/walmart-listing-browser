@@ -70,6 +70,9 @@ function renderCompetitors() {
   const q = cSellerSearch.toLowerCase();
   const shown = sellers.filter((s) => !q || s.name.toLowerCase().includes(q));
   $("cCount").textContent = sellers.length ? `${shown.length} of ${sellers.length}` : "";
+  // the status bar
+  const read = sellers.filter((x) => x.read);
+  $("wbStat").innerHTML = `<span class="who"><i></i>${esc(myStore)}</span><span>${sellers.length} seller${sellers.length === 1 ? "" : "s"}</span><span>${read.length} store${read.length === 1 ? "" : "s"} read</span>`;
   const nStores = sharedStores().length;
   for (const k of [...cPicked]) if (!sellers.some((s) => s.key === k && s.url)) cPicked.delete(k);
   const sharedRow = q ? "" : `<div class="c-row c-shared${cSel === SHARED ? " sel" : ""}" data-key="${SHARED}"><span class="c-cb c-pick none"></span><div class="m-li"><div class="g"><div class="t"><b>Shared listings</b></div>

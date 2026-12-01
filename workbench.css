@@ -38,16 +38,16 @@ body.wb #rail #railSet { font-size: 15px; }
 /* the tabs live in the rail now: the copies in the older headers are put away */
 body.wb .app-head .app-tabs { display: none; }
 /* Market: the rail and the side column do the old header's work */
-body.wb.market-mode:not(.comp-mode) #market#market#market > .m-head { display: none; }
+body.wb.market-mode #market#market#market > .m-head { display: none; }
 body.wb.comp-mode #market#market#market > .wb-main { display: none; }
 
 @keyframes wb-spin { to { transform: rotate(360deg); } }
 
-body.wb #market#market#market {
+body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   background: var(--wb-win); color: var(--wb-text); font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums;
 
   /* a clean start for everything inside the Market's own parts */
-  & .wbx, & .wbx *, & .wbx *::before, & .wbx *::after { all: revert; box-sizing: border-box; }
+  & .wbx, & .wbx *, & .wbx::before, & .wbx::after, & .wbx *::before, & .wbx *::after { all: revert; box-sizing: border-box; }
   & .wbx button, & .wbx input, & .wbx textarea { font: inherit; color: inherit; }
   & .wbx button { cursor: pointer; }
   & .wbx button:disabled { cursor: default; }
@@ -279,18 +279,34 @@ body.wb #market#market#market {
   & .d-actions:is(.wbx, .wbx *) button.primary { background: var(--wb-acc); border-color: var(--wb-acc); color: var(--wb-on-acc); font-weight: 600; }
   & .d-actions:is(.wbx, .wbx *) button:disabled { opacity: .45; }
 
-  /* ---- the status bar ---- */
-  & .m-keys:is(.wbx, .wbx *) { position: relative; flex: none; display: flex; align-items: center; gap: 20px; height: 28px; padding: 0 14px; background: var(--wb-status); color: #fff; font-size: 12px; white-space: nowrap; overflow: hidden; }
-  & .m-keys:is(.wbx, .wbx *) b { font-weight: 400; font-family: var(--wb-mono); margin-right: 4px; opacity: .85; }
-  & .wb-stat:is(.wbx, .wbx *) { display: flex; gap: 20px; }
-  & .wb-stat:is(.wbx, .wbx *) .who i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50% !important; background: #fff; }
-  & .wb-sp:is(.wbx, .wbx *) { flex: 1; }
-  & .m-keys:is(.wbx, .wbx *) button { border: 0; background: none; padding: 0; color: #fff; }
-  & .m-keys:is(.wbx, .wbx *) button:hover { text-decoration: underline; }
-  & .m-keys:is(.wbx, .wbx *) button.version { font-family: var(--wb-mono); opacity: .85; }
-  & .m-keys:is(.wbx, .wbx *) button.version.has-update { opacity: 1; text-decoration: underline; }
-  & .m-progress:is(.wbx, .wbx *) { position: absolute; left: 0; right: 0; top: 0; height: 3px; }
-  & .m-prog-bar:is(.wbx, .wbx *) { height: 100%; background: #fff; opacity: .85; transition: width .3s; }
+  /* ---- the price list: its side column's tools, the search bar, the right side's bar ---- */
+  & .wb-tool:is(.wbx, .wbx *) kbd { font: 11px var(--wb-mono); color: var(--wb-dim); }
+  & .wb-tool:is(.wbx, .wbx *):disabled { opacity: .45; }
+  & #paneOpenBtn { display: none; }
+  & #findBar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--wb-line); background: var(--wb-mid); color: var(--wb-mut); }
+  & #findBar .find-icon { display: none; }
+  & #findBar #findInput { width: min(400px, 55%); background: var(--wb-in); border: 1px solid var(--wb-line); border-radius: 6px !important; padding: 6px 10px; color: var(--wb-text); outline: 0; }
+  & #findBar #findInput:focus { border-color: var(--wb-acc); }
+  & #findBar #findInput::placeholder { color: var(--wb-dim); }
+  & #findBar #findCount { font-size: 12px; }
+  & #findBar button { border: 0; background: none; padding: 2px 6px; color: var(--wb-mut); }
+  & #findBar.empty button, & #findBar.empty #findCount { display: none; }
+  & #findBar .wb-sp { flex: 1; }
+  & #findBar .pl-count { font-size: 12.5px; }
+  & #findBar .save-state { font-size: 12px; color: var(--wb-green); opacity: 0; transition: opacity .25s; }
+  & #findBar .save-state.show { opacity: 1; }
+  & #detailBar { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 10px; border-bottom: 1px solid var(--wb-line); background: var(--wb-pane); }
+  & #detailBar #modeSeg { display: flex; flex: none; border: 1px solid var(--wb-line); border-radius: 6px !important; overflow: hidden; }
+  & #detailBar .seg-btn { border: 0; background: none; padding: 5px 9px; color: var(--wb-mut); white-space: nowrap; }
+  & #detailBar .seg-btn:hover { color: var(--wb-text); }
+  & #detailBar .seg-btn.active { background: var(--wb-sel); color: var(--wb-text); }
+  & #detailBar .crumb-text { flex: 1; min-width: 0; line-height: 1.3; }
+  & #detailBar .cur-sku { font: 12.5px var(--wb-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & #detailBar .cur-item { font: 11.5px var(--wb-mono); color: var(--wb-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & #detailBar .detail-actions { display: flex; align-items: center; gap: 1px; flex: none; }
+  & #detailBar .detail-actions button { width: 24px; height: 26px; padding: 0; border: 0; border-radius: 5px !important; background: none; color: var(--wb-mut); font-size: 15px; line-height: 1; }
+  & #detailBar .detail-actions button:hover:not(:disabled) { background: var(--wb-soft); color: var(--wb-text); }
+  & #detailBar .detail-actions button:disabled { opacity: .35; }
 
   /* a narrower window: the table gives up "Held by", then "Yours" */
   & .wb-mid:is(.wbx, .wbx *) { container-type: inline-size; }
@@ -326,3 +342,94 @@ body.wb.pane-mkt #market#market#market #mPanel { width: auto; flex: 1 1 auto; bo
 }
 /* the price list's header: its row count sat after the tabs, which are in the rail now */
 body.wb #side .app-head .badge { display: none; }
+
+/* ---- the price list tab ------------------------------------------------------------------
+   The list takes the room; the right side keeps a width of its own (--pane-w, set by the
+   split bar: renderer.js). The sheet itself keeps its own styles. */
+body.wb #side#side#side { flex: 1 1 auto; width: auto !important; min-width: 0; display: flex; flex-direction: row; padding-bottom: 28px; box-sizing: border-box; }
+body.wb #side#side#side > .pl-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; background: var(--wb-mid); }
+body.wb #side#side#side .app-head { display: none; }
+body.wb #side#side#side #plSide { width: 216px; }
+body.wb.pane-closed #side#side#side #paneOpenBtn { display: flex; }
+body.wb #detail#detail#detail { flex: 0 0 var(--pane-w, 428px); width: var(--pane-w, 428px); min-width: 0; padding-bottom: 28px; box-sizing: border-box; background: var(--wb-pane); }
+body.wb #splitBar#splitBar { flex: 0 0 5px; background: var(--wb-win); }
+body.wb #splitBar#splitBar::before { background: var(--wb-line); }
+body.wb #splitBar#splitBar:hover::before, body.wb.resizing #splitBar#splitBar::before { background: var(--wb-acc); }
+/* the listing shows its own name: the bar's copy of the name and the page zoom go blank while it is up
+   (blank, not gone: the switch beside them must stay where it is) */
+body.wb.pane-mkt #detail#detail#detail :is(#zoomOut, #zoomIn, .crumb-text) { visibility: hidden; }
+/* the two scan columns at the end of the sheet */
+body.wb #sheet td.match { white-space: nowrap; }
+body.wb #sheet td.match b { font-weight: 600; margin-right: 8px; }
+body.wb #sheet td.match b.ok { color: var(--wb-green); }
+body.wb #sheet td.match b.warn { color: var(--wb-amber); }
+body.wb #sheet td.match b.bad { color: var(--wb-red); }
+body.wb #sheet td.match .dim { color: var(--wb-dim); margin-right: 8px; }
+body.wb #sheet td.match .take { border: 0; background: none; padding: 0; font: inherit; color: var(--wb-acc-text); text-decoration: underline; cursor: pointer; }
+body.wb #sheet .sku-row.sel td.match .dim { color: inherit; opacity: .7; }
+
+/* ---- the status bar: along the bottom of every tab ---------------------------------------- */
+body.wb #wbBar { all: revert; box-sizing: border-box; position: fixed; left: 54px; right: 0; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 20px; height: 28px; padding: 0 14px; background: var(--wb-status); color: #fff; font: 12px/1.45 "Geist", "Inter", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+body.wb #wbBar * { all: revert; box-sizing: border-box; }
+body.wb #wbBar b { font-weight: 400; font-family: var(--wb-mono); margin-right: 4px; opacity: .85; }
+body.wb #wbBar .wb-stat { display: flex; align-items: center; gap: 20px; min-width: 0; }
+body.wb #wbBar .who i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #fff; }
+body.wb #wbBar .wb-sp { flex: 1; }
+body.wb #wbBar .wb-keys { display: none; align-items: center; gap: 20px; }
+body.wb:not(.market-mode) #wbBar .k-pl, body.wb.market-mode:not(.comp-mode) #wbBar .k-mk, body.wb.comp-mode #wbBar .k-cp { display: flex; }
+body.wb #wbBar button { border: 0; background: none; padding: 0; color: #fff; font: inherit; cursor: pointer; }
+body.wb #wbBar button:hover { text-decoration: underline; }
+body.wb #wbBar button.version { font-family: var(--wb-mono); opacity: .85; }
+body.wb #wbBar button.version.has-update { opacity: 1; text-decoration: underline; }
+body.wb #wbBar #cStopBtn { border: 1px solid rgba(255, 255, 255, .7); border-radius: 5px; padding: 0 10px; }
+body.wb #wbBar .m-progress { position: absolute; left: 0; right: 0; top: 0; height: 3px; }
+body.wb #wbBar .m-prog-bar { height: 100%; background: #fff; opacity: .85; transition: width .3s; }
+body.wb #wbBar .hidden { display: none !important; }
+body.wb.market-mode #market#market#market { padding-bottom: 28px; box-sizing: border-box; }
+
+/* ---- the Competitors tab: the same frame over its own screen --------------------------------
+   Sellers down the side column, the picked store in the middle. Its insides keep their own
+   styles; these rules change the frame and the loudest colours. */
+body.wb #market#market#market #compBody { background: var(--wb-mid); color: var(--wb-text); border: 0; }
+body.wb #market#market#market #compBody .c-left { width: 330px; flex: none; background: var(--wb-side); border-right: 1px solid var(--wb-line); }
+body.wb #market#market#market #compBody .c-left .m-ph { padding: 14px 20px 8px; background: none; border: 0; font-size: 11px; font-weight: 400; letter-spacing: .09em; text-transform: uppercase; color: var(--wb-dim); }
+body.wb #market#market#market #compBody .c-left .m-ph .r { color: var(--wb-dim); letter-spacing: 0; text-transform: none; font-family: var(--wb-mono); }
+body.wb #market#market#market #compBody .c-left .m-toolbar { padding: 0 10px 8px; background: none; border: 0; }
+body.wb #market#market#market #compBody .c-left .m-search { flex: 1; background: var(--wb-in); border: 1px solid var(--wb-line); border-radius: 6px !important; padding: 0 10px; }
+body.wb #market#market#market #compBody .c-left .m-search::before { content: none; }
+body.wb #market#market#market #compBody .c-left .m-search svg { display: none; }
+body.wb #market#market#market #compBody .c-left .m-search input { background: none; border: 0; outline: 0; padding: 6px 2px; color: var(--wb-text); }
+body.wb #market#market#market #compBody .c-row { margin: 0 10px; border: 0; border-radius: 6px !important; color: var(--wb-mut); }
+body.wb #market#market#market #compBody .c-row:hover { background: var(--wb-soft); }
+body.wb #market#market#market #compBody .c-row.sel { background: var(--wb-sel); box-shadow: none; color: var(--wb-text); }
+body.wb #market#market#market #compBody .c-row .t b { color: var(--wb-text); font-weight: 400; }
+body.wb #market#market#market #compBody .c-row :is(.s, .c-sub, .e) { color: var(--wb-mut); }
+body.wb #market#market#market #compBody .c-row .c-pick { border-color: var(--wb-dim); border-radius: 3px !important; background: none; }
+body.wb #market#market#market #compBody .c-row .c-pick.on { background: var(--wb-acc); border-color: var(--wb-acc); color: var(--wb-on-acc); }
+body.wb #market#market#market #compBody .c-pickbar { margin: 8px 10px; border-radius: 6px !important; background: var(--wb-acc); color: var(--wb-on-acc); }
+body.wb #market#market#market #compBody .c-add { padding: 10px 20px 14px; background: none; border-top: 1px solid var(--wb-line); }
+body.wb #market#market#market #compBody .c-add b { font-size: 11px; font-weight: 400; letter-spacing: .09em; text-transform: uppercase; color: var(--wb-dim); }
+body.wb #market#market#market #compBody :is(.c-add, #cPanel) input { background: var(--wb-in); border-color: var(--wb-line); border-radius: 6px !important; color: var(--wb-text); }
+body.wb #market#market#market #compBody :is(.c-add, #cPanel) input:focus { border-color: var(--wb-acc); outline: 0; box-shadow: none; }
+body.wb #market#market#market #compBody .c-add button, body.wb #market#market#market #cPanel button:not(.d-lk):not(.act-f):not(.linkish):not(.primary) { background: var(--wb-card); border-color: var(--wb-line); border-radius: 6px !important; color: var(--wb-text); }
+body.wb #market#market#market #cPanel { background: var(--wb-mid); }
+body.wb #market#market#market #cPanel button.primary { background: var(--wb-acc); border-color: var(--wb-acc); border-radius: 6px !important; color: var(--wb-on-acc); }
+body.wb #market#market#market #cPanel .d-title h2 { font-size: 17px; font-weight: 600; color: var(--wb-text); }
+body.wb #market#market#market #cPanel :is(.m-fund, .m-st, .c-var) { background: none; border: 1px solid currentColor; border-radius: 4px !important; padding: 0 7px; font-family: var(--wb-mono); font-size: 10.5px; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; color: var(--wb-acc-text); }
+body.wb #market#market#market #cPanel .m-st.w { color: var(--wb-green); }
+body.wb #market#market#market #cPanel .c-var { color: var(--wb-dim); }
+body.wb #market#market#market #cPanel td.c-tag .m-fund { border: 0; padding: 0; font-family: inherit; font-size: 12.5px; letter-spacing: 0; text-transform: lowercase; color: var(--wb-dim); }
+body.wb #market#market#market #cPanel .d-sub, body.wb #market#market#market #cPanel .m-muted { color: var(--wb-mut); }
+body.wb #market#market#market #cPanel button.d-lk, body.wb #market#market#market #cPanel .c-tabs button.act-f.on, body.wb #market#market#market #cPanel th.c-sort.on { color: var(--wb-acc-text); }
+body.wb #market#market#market #cPanel .m-card { background: var(--wb-mid); border-color: var(--wb-line); border-radius: 8px !important; }
+body.wb #market#market#market #cPanel .c-tabs { background: none; border-bottom-color: var(--wb-line); }
+body.wb #market#market#market #cPanel .c-tabs button.act-f { color: var(--wb-mut); }
+body.wb #market#market#market #cPanel .c-items th { background: none; color: var(--wb-dim); border-color: var(--wb-line); }
+body.wb #market#market#market #cPanel .c-items td { border-color: var(--wb-soft); color: var(--wb-text); }
+body.wb #market#market#market #cPanel .c-items td.c-title { font-weight: 400; }
+body.wb #market#market#market #cPanel .c-items tbody tr:hover td { background: var(--wb-soft); }
+body.wb #market#market#market #cPanel .c-items .c-id { color: var(--wb-mut); font-family: var(--wb-mono); font-size: 12.5px; }
+body.wb #market#market#market #cPanel .c-bar { background: var(--wb-soft); border-radius: 3px !important; }
+body.wb #market#market#market #cPanel .c-bar i { background: var(--wb-acc); }
+body.wb #market#market#market #cPanel .c-stars { color: var(--wb-amber); }
+body.wb #market#market#market #cPanel .c-stars i { color: var(--wb-line); }
