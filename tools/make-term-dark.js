@@ -51,8 +51,9 @@ function fromHsl(h, s, l) {
 // the whiter a surface was, the darker it gets.  ink: [dimmest, brightest] text.
 // fill: what the app's blue becomes where it fills (buttons, tags, the selected row).
 // link: blue words.  bar: the header bars.  sel: the selected row (left out = fill).
-// The app ships "charcoal" (picked on 2026-12-01 from docs/preview/dark-looks.png; navy was
-// the first dark look, v0.14.0, and was not liked). The others are kept so a swap is one word.
+// The app ships "workbench": the dark colours of the Workbench layout (workbench.css), so the
+// screens still drawn the older way (the price list, Competitors, the pop-up boxes) match it.
+// Before it: navy (v0.14.0, not liked), then charcoal (v0.14.2). The others are kept so a swap is one word.
 const PALETTES = {
   navy: { hue: 225, bgS: 0.42, bg: [0.075, 1.3, 0.24], lineS: 0.45, line: [0.13, 1.6, 0.36], ink: [0.6, 0.92], inkS: 0.6, inkS2: 1, mutS: 0.3, keepBlue: true },
   charcoal: { hue: 220, bgS: 0.05, bg: [0.105, 1.15, 0.24], lineS: 0.05, line: [0.19, 1.4, 0.36], ink: [0.58, 0.9], inkS: 0.05, inkS2: 0.08, mutS: 0.05,
@@ -61,10 +62,13 @@ const PALETTES = {
     fill: [215, 0.52, 0.45], link: [213, 0.8, 0.7], bar: [213, 0.14, 0.21], sel: [215, 0.42, 0.33] },
   warm: { hue: 42, bgS: 0.1, bg: [0.095, 1.15, 0.23], lineS: 0.1, line: [0.19, 1.4, 0.36], ink: [0.56, 0.88], inkS: 0.28, inkS2: 0.3, mutS: 0.12,
     fill: [28, 0.7, 0.4], link: [36, 0.85, 0.66], bar: [42, 0.1, 0.16], sel: [30, 0.55, 0.27] },
+  // the Workbench layout's dark colours (workbench.css): near-black with a periwinkle accent
+  workbench: { hue: 225, bgS: 0.13, bg: [0.096, 1.0, 0.2], lineS: 0.12, line: [0.165, 1.3, 0.32], ink: [0.58, 0.88], inkS: 0.12, inkS2: 0.16, mutS: 0.1,
+    fill: [235, 0.56, 0.6], link: [234, 0.8, 0.82], bar: [225, 0.13, 0.12], sel: [229, 0.3, 0.2] },
   black: { hue: 220, bgS: 0, bg: [0, 1.1, 0.15], lineS: 0, line: [0.15, 1.4, 0.32], ink: [0.6, 0.94], inkS: 0, inkS2: 0, mutS: 0,
     fill: [188, 0.75, 0.3], link: [188, 0.7, 0.6], bar: [0, 0, 0], barLine: [188, 0.7, 0.3], sel: [190, 0.6, 0.19] },
 };
-const LOOK = process.argv[2] || "charcoal";
+const LOOK = process.argv[2] || "workbench";
 const P = PALETTES[LOOK];
 if (!P) { console.error("no such look:", LOOK, "— pick one of", Object.keys(PALETTES).join(", ")); process.exit(1); }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));

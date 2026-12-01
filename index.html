@@ -8,8 +8,17 @@
   <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="app.css" />
   <link rel="stylesheet" href="term-dark.css" />
+  <link rel="stylesheet" href="workbench.css" />
 </head>
-<body class="term">
+<body class="term wb">
+  <!-- the rail: the app's three tabs, on every screen -->
+  <nav id="rail" class="app-tabs" aria-label="Sections">
+    <button class="app-tab" role="tab" data-tab="sheet" title="Incentive price list">PL</button>
+    <button class="app-tab" role="tab" data-tab="market" title="Market">MK</button>
+    <button class="app-tab" role="tab" data-tab="comp" title="Competitors">CP</button>
+    <span class="rail-sp"></span>
+    <button id="railSet" type="button" title="Scan settings" aria-label="Scan settings">⚙</button>
+  </nav>
   <!-- LEFT: incentive price sheet -->
   <aside id="side">
     <div class="brand app-head">
@@ -296,88 +305,65 @@
         </nav>
         <span id="mLastScan" class="m-last"></span>
         <span class="m-head-actions">
-          <button id="mScanOverBtn" class="hidden" title="Drop the stopped scan and start a new one from the first listing">Start over</button>
           <button id="cViewBtn" class="c-only" title="Switch between the regular look and the terminal look (T)">Terminal view</button>
           <button id="cStopBtn" class="primary c-only hidden" title="Stop reading this store">Stop reading</button>
           <span class="m-menu">
           <button id="mMenuBtn" aria-haspopup="true" aria-expanded="false" title="Export, import, settings and the view">Menu ▾</button>
           <div id="mMenu" class="m-menu-pop hidden" role="menu">
-          <button id="mExportBtn" title="Export the rows shown (the filter and search in effect) to .xlsx or .csv">
-            <span id="mExportLabel">Export</span>
-          </button>
-          <button id="mRpImport" title="Import a strategy's download from Seller Center: each item's strategy, minimum and maximum">Import settings</button>
-          <button id="mBbxBtn" title="How often to scan, screenshots, and the results file for other apps" aria-label="Scan settings">
-            <span>Scan settings</span>
-          </button>
-          <hr />
           <button id="mViewBtn" title="Switch between the regular look and the terminal look (T)">Terminal view</button>
           </div>
           </span>
-          <button id="mScanBtn" class="primary" title="Read every listing's sellers with a screenshot">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
-            <span>Scan now</span>
-          </button>
         </span>
       </div>
     </div>
 
-    <div class="m-body">
-      <div class="m-table-wrap" id="mTableWrap">
-    <div class="m-ph"><span>Listings</span><span class="r" id="mListCount"></span></div>
-    <div class="m-toolbar">
-      <button id="mLwBtn" title="Import the Linnworks SKU export so Walmart SKUs of one product share their Amazon links" aria-label="Linnworks mapping">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/><path d="M12 13v1"/></svg>
-        <span>Linnworks</span>
-      </button>
-      <button id="mApiBtn" class="m-api" title="Walmart seller API keys" aria-label="Walmart API settings">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L19 4m-3 3l3 3"/></svg>
-        <span>API</span>
-      </button>
-      <button id="mRaiseRulesBtn" title="When to flag a listing as having room to raise, and what price to suggest" aria-label="Raise rules">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
-        <span>Raise rules</span>
-      </button>
-      <span class="tb-sep"></span>
-      <span class="m-search">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input id="mSearch" type="search" placeholder="Search SKU or seller" aria-label="Search the market table" />
-      </span>
-      <span id="mFilters" class="m-filters" role="group" aria-label="Show">
-        <button class="m-chip" data-f="all" title="Every listing">All<span class="n"></span></button>
-        <button class="m-chip" data-f="lost" title="Listings where another seller holds the buy box">Losing<span class="n"></span></button>
-        <button class="m-chip" data-f="won" title="Listings where you hold the buy box">Winning<span class="n"></span></button>
-        <button class="m-chip m-wf-chip" data-f="wf" title="Listings with a Walmart-funded incentive in effect">Walmart Funded<span class="n"></span></button>
-        <button class="m-chip" data-f="oos" title="Listings Walmart shows as out of stock">Out of stock<span class="n"></span></button>
-        <button class="m-chip" data-f="missed" title="Listings whose page couldn't be read">Not read<span class="n"></span></button>
-      </span>
-      <button id="mRaiseBtn" class="m-chip" title="Show only the listings where you hold the buy box and the next seller is far enough above you to raise your price">Room to raise<span class="n"></span></button>
-      <button id="mMissedBtn" class="m-chip" title="Show only the rows where a read failed">Missed<span class="n"></span></button>
-      <button id="mRetryBtn" class="hidden" title="Read the missed rows again now">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
-        Retry missed
-      </button>
-      <!-- scan progress: a thin line along the toolbar's bottom edge, so the table never moves -->
-      <div id="mProgress" class="m-progress hidden" role="progressbar" aria-label="Scan progress"><div id="mProgBar" class="m-prog-bar"></div></div>
-    </div>
-
+    <div class="wb-main">
+      <aside class="wb-side wbx" id="wbSide">
+        <div class="wb-h">Show</div>
+        <div id="mFilters" class="wb-fl" role="group" aria-label="Show">
+          <button class="m-chip" data-f="all" title="Every listing"><span>All</span><span class="n"></span></button>
+          <button class="m-chip" data-f="lost" title="Listings where another seller holds the buy box"><span>Losing</span><span class="n"></span></button>
+          <button class="m-chip" data-f="won" title="Listings where you hold the buy box"><span>Winning</span><span class="n"></span></button>
+          <button class="m-chip m-wf-chip" data-f="wf" title="Listings with a Walmart-funded incentive in effect"><span>Walmart funded</span><span class="n"></span></button>
+          <button class="m-chip" data-f="oos" title="Listings Walmart shows as out of stock"><span>Out of stock</span><span class="n"></span></button>
+          <button class="m-chip" data-f="missed" title="Listings whose page couldn't be read"><span>Not read</span><span class="n"></span></button>
+          <button id="mRaiseBtn" title="Listings where you hold the buy box and the next seller is far enough above you to raise your price"><span>Room to raise</span><span class="n"></span></button>
+          <div class="wb-h gap">If you match</div>
+          <button class="m-chip pf ok" data-f="pfok" title="Losing listings that keep 10% or more if you match the buy box"><span>OK to match</span><span class="n"></span></button>
+          <button class="m-chip pf low" data-f="pflow" title="Losing listings that drop under 10% if you match the buy box"><span>Under 10%</span><span class="n"></span></button>
+          <button class="m-chip pf" data-f="pfnone" title="Losing listings with no cost typed yet"><span>No cost</span><span class="n"></span></button>
+        </div>
+        <div class="wb-h gap" id="wbScanH">Scan</div>
+        <div id="wbScan"></div>
+        <button id="mScanBtn" class="primary" title="Read every listing's sellers with a screenshot"><span>Scan now</span></button>
+        <button id="mScanOverBtn" class="hidden" title="Drop the stopped scan and start a new one from the first listing">Start over</button>
+        <button id="mRetryBtn" class="hidden" title="Read the missed rows again now">Retry missed</button>
+        <span class="wb-grow"></span>
+        <div class="wb-h gap">Tools</div>
+        <button id="mExportBtn" class="wb-tool" title="Export the rows shown (the filter and search in effect) to .xlsx or .csv"><span id="mExportLabel">Export</span></button>
+        <button id="mRpImport" class="wb-tool" title="Import a strategy's download from Seller Center: each item's strategy, minimum and maximum">Import strategy</button>
+        <button id="mBbxBtn" class="wb-tool" title="How often to scan, screenshots, and the results file for other apps" aria-label="Scan settings"><span>Scan settings</span></button>
+        <button id="mRaiseRulesBtn" class="wb-tool" title="When to flag a listing as having room to raise, and what price to suggest" aria-label="Raise rules"><span>Raise rules</span></button>
+        <!-- kept for the code that still looks them up; never shown -->
+        <span class="hidden"><button id="mLwBtn"><span>Linnworks</span></button><button id="mApiBtn" class="m-api"><span>API</span></button><button id="mMissedBtn">Missed<span class="n"></span></button></span>
+      </aside>
+      <div class="wb-mid wbx">
+        <div class="wb-mh">
+          <label class="wb-search"><input id="mSearch" type="search" placeholder="Search SKU or seller" aria-label="Search the market table" /><kbd>/</kbd></label>
+          <span id="mListCount"></span>
+        </div>
         <div id="mAmzBar" class="m-amz-bar hidden">
           <span>Amazon page shown here — pass the robot check, then close this to continue.</span>
           <button id="mAmzHide">Close Amazon page</button>
         </div>
-        <table id="mTable">
-          <thead>
-            <tr>
-              <th>SKU</th>
-              <th>Item ID</th>
-              <th class="num">Our price</th>
-              <th class="sep">Walmart buy box</th>
-              <th class="sep">Amazon buy box</th>
-            </tr>
-          </thead>
-          <tbody id="mTbody"></tbody>
-        </table>
-              </div>
-      <aside id="mPanel" class="m-panel"></aside>
+        <div class="wb-table" id="mTableWrap">
+          <div class="wb-row wb-th"><span></span><span>SKU</span><span class="n">Yours</span><span class="n">Buy box</span><span class="gp">Gap</span><span class="hd">Held by</span><span class="n">Margin</span></div>
+          <div id="mTbody"></div>
+        </div>
+        <!-- the activity log: every push, scan and import, newest first; collapses to one line -->
+        <div id="mActivity" class="m-act"></div>
+      </div>
+      <aside id="mPanel" class="m-panel wbx"></aside>
     </div>
     <!-- COMPETITORS: shown instead of the Market body while its tab is picked (body.comp-mode) -->
     <div class="m-body" id="compBody">
@@ -395,9 +381,8 @@
       </div>
       <aside class="m-panel" id="cPanel"></aside>
     </div>
-    <!-- the activity log: every push, scan and import, newest first; collapses to one line -->
-    <div id="mActivity" class="m-act"></div>
-    <div id="mKeys" class="m-keys"><span><b>↑↓</b> move</span><span><b>/</b> search</span><span><b>Shift+S</b> scan</span><span><b>R</b> re-check</span><span><b>M</b> match buy box</span><span><b>P</b> push</span><span><b>E</b> export</span><span><b>A</b> activity</span><span><b>,</b> settings</span><span><b>T</b> switch view</span></div>
+    <!-- the status bar: who you are, the score, the keys, light / dark -->
+    <div id="mKeys" class="m-keys wbx"><div id="mProgress" class="m-progress hidden" role="progressbar" aria-label="Scan progress"><div id="mProgBar" class="m-prog-bar"></div></div><span id="wbStat" class="wb-stat"></span><span class="wb-sp"></span><span><b>↑↓</b> move</span><span><b>/</b> search</span><span><b>⇧S</b> scan</span><span><b>R</b> re-check</span><span><b>M</b> match</span><span><b>P</b> push</span><span><b>E</b> export</span><span><b>A</b> activity</span><button id="wbViewBtn" type="button" title="Switch between light and dark (T)">Dark view</button><button class="version" title="Check for updates">v—</button></div>
   </section>
 
   <!-- REPRICER: put items on a Walmart repricer strategy and change their min / max through the API.
