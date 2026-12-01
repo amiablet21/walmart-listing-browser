@@ -977,18 +977,6 @@ body.term.dark .r-chg-t td.s b { color: #E3E5E8; }
 body.term.dark .r-chg-t td span { color: #A8ABB0; }
 body.term.dark .r-chg-t td span.new { color: #E3E5E8; }
 body.term.dark .r-chg-t td.off { color: #E0887B; }
-body.term.dark #market .d-pf-com i { color: #94989E; }
-body.term.dark #market .d-in.bad { border-color: #C2321F; }
-body.term.dark #market .d-pf-res { border-top: 1px solid #52555B; background: #1E1F21; }
-body.term.dark #market .d-pf-res small { color: #94989E; }
-body.term.dark #market .d-pf-res b { color: #E3E5E8; }
-body.term.dark #market .d-pf-res b.pc.ok { color: #7BE0B3; }
-body.term.dark #market .d-pf-res b.pc.warn { color: #E0B77B; }
-body.term.dark #market .d-pf-res b.pc.bad { color: #E18B7F; }
-body.term.dark #market .d-pf-tag { color: #fff; }
-body.term.dark #market .d-pf-tag.ok { background: #12804F; }
-body.term.dark #market .d-pf-tag.warn { background: #B26A00; }
-body.term.dark #market .d-pf-tag.bad { background: #C2321F; }
 
 /* ---- by hand (tools/term-dark-extra.css) ---- */
 /* What the maker cannot work out by itself. The marks in double curly brackets are filled in by the maker from the look. */
