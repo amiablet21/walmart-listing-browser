@@ -1,13 +1,15 @@
-// Builds term-dark.css: the terminal look in dark navy.
+// Builds term-dark.css: the terminal look in dark colours (the "charcoal" look below).
 //
 // The dark terminal is the terminal look with other colours and nothing else,
 // so it is not written by hand: every rule in theme.css and app.css that sets a
 // colour gets a twin under body.term.dark with that colour moved to the dark
-// side (light surfaces become dark navy, dark text becomes light, lines dim;
-// the blue bar, the tags and other strong fills stay as they are).
+// side (light surfaces become dark, dark text becomes light, lines dim; the app's
+// blue becomes the look's accent; the red, green and amber tags stay as they are).
 //
 // Run again after changing colours in theme.css or app.css:
 //     node tools/make-term-dark.js
+// To try another look without touching the app's file:
+//     node tools/make-term-dark.js slate /tmp/slate.css
 const fs = require("fs");
 const path = require("path");
 const root = path.join(__dirname, "..");
@@ -49,6 +51,8 @@ function fromHsl(h, s, l) {
 // the whiter a surface was, the darker it gets.  ink: [dimmest, brightest] text.
 // fill: what the app's blue becomes where it fills (buttons, tags, the selected row).
 // link: blue words.  bar: the header bars.  sel: the selected row (left out = fill).
+// The app ships "charcoal" (picked on 2026-12-01 from docs/preview/dark-looks.png; navy was
+// the first dark look, v0.14.0, and was not liked). The others are kept so a swap is one word.
 const PALETTES = {
   navy: { hue: 225, bgS: 0.42, bg: [0.075, 1.3, 0.24], lineS: 0.45, line: [0.13, 1.6, 0.36], ink: [0.6, 0.92], inkS: 0.6, inkS2: 1, mutS: 0.3, keepBlue: true },
   charcoal: { hue: 220, bgS: 0.05, bg: [0.105, 1.15, 0.24], lineS: 0.05, line: [0.19, 1.4, 0.36], ink: [0.58, 0.9], inkS: 0.05, inkS2: 0.08, mutS: 0.05,
@@ -60,7 +64,7 @@ const PALETTES = {
   black: { hue: 220, bgS: 0, bg: [0, 1.1, 0.15], lineS: 0, line: [0.15, 1.4, 0.32], ink: [0.6, 0.94], inkS: 0, inkS2: 0, mutS: 0,
     fill: [188, 0.75, 0.3], link: [188, 0.7, 0.6], bar: [0, 0, 0], barLine: [188, 0.7, 0.3], sel: [190, 0.6, 0.19] },
 };
-const LOOK = process.argv[2] || "navy";
+const LOOK = process.argv[2] || "charcoal";
 const P = PALETTES[LOOK];
 if (!P) { console.error("no such look:", LOOK, "— pick one of", Object.keys(PALETTES).join(", ")); process.exit(1); }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -198,5 +202,5 @@ const hand = fs.readFileSync(path.join(__dirname, "term-dark-extra.css"), "utf8"
   .replace(/\/\* if (\w+) \*\/([\s\S]*?)\/\* end \*\//g, (_, k, body) => (MARKS[k] ? body : "")) // a part only some looks have
   .replace(/\{\{(\w+)\}\}/g, (_, k) => { if (MARKS[k] == null) throw new Error("no such mark: " + k); return MARKS[k]; });
 fs.writeFileSync(process.argv[3] || path.join(root, "term-dark.css"),
-  `/* The terminal look in dark navy. MADE BY tools/make-term-dark.js from theme.css and app.css:\n   do not edit by hand — change tools/term-dark-extra.css (the hand-written end of this file) or the maker, and run it again. */\n\n${made}\n/* ---- by hand (tools/term-dark-extra.css) ---- */\n${hand}`);
+  `/* The terminal look in dark colours (${LOOK}). MADE BY tools/make-term-dark.js from theme.css and app.css:\n   do not edit by hand — change tools/term-dark-extra.css (the hand-written end of this file) or the maker, and run it again. */\n\n${made}\n/* ---- by hand (tools/term-dark-extra.css) ---- */\n${hand}`);
 console.log(`term-dark.css (${LOOK}):`, made.split("\n").length, "made rules");
