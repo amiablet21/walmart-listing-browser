@@ -30,7 +30,8 @@ dockListing = function () {
 };
 const baseRender = render;
 render = function () {
-  baseRender();
+  factsMemo = new Map();
+  try { baseRender(); } finally { factsMemo = null; }
   if (inMarket()) renderMarket();
   else if (mktPane()) { if (!rpTyping()) paneMarketDraw(); }
   else paneMarketOff(); // the pane was closed, or switched back to the Walmart page
@@ -378,8 +379,16 @@ const raiseRows = () => items.map((_, i) => i).filter((i) => idOf(items[i]))
   .map((i) => ({ i, f: rowFacts(i) })).map((x) => ({ ...x, r: raiseFor(x.f) })).filter((x) => x.r?.ok)
   .sort((a, b) => b.r.gap - a.r.gap);
 
+// A losing listing by what matching the buy box would leave: "pfok" (the least margin or
+// more), "pflow" (less, or a loss), "pfnone" (no cost typed yet). null for every other listing.
+function pfOf(i) {
+  if (!rowFacts(i).lost) return null;
+  const p = profitFacts(i);
+  return p.price == null ? null : p.margin == null ? "pfnone" : p.margin >= MIN_MARGIN_PCT ? "pfok" : "pflow";
+}
 function rowMatches(i) {
   const f = rowFacts(i);
+  if (mFilter.startsWith("pf") && pfOf(i) !== mFilter) return false;
   if (mFilter === "lost" && !f.lost) return false;
   if (mFilter === "won" && !f.mine) return false;
   if (mFilter === "wf" && f.wf?.status !== "enrolled") return false;
@@ -410,9 +419,10 @@ function renderMarketNow() {
   mOrder = rows;
   if (mSelected < 0 || !items[mSelected]) mSelected = rows[0] ?? -1;
   if (!rows.length) {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="m-empty">${items.some(idOf) ? "No rows match this filter." : "Add rows with an Item ID on the Incentive price list tab first."}</td>`;
-    tb.appendChild(tr);
+    const d = document.createElement("div");
+    d.className = "wb-empty";
+    d.textContent = items.some(idOf) ? "No rows match this filter." : "Add rows with an Item ID on the Incentive price list tab first.";
+    tb.appendChild(d);
   }
   // rows in first-appearance order, grouped under their Linnworks SKU
   const groups = new Map();
@@ -424,70 +434,73 @@ function renderMarketNow() {
     if (lw && all.length > 1) ordered.push({ parent: true, lw, members, all });
     for (const i of members) ordered.push({ i, grouped: !!(lw && all.length > 1) });
   }
+  // each row's gap first: the bars are drawn against the widest gap on screen.
+  // Losing: how far above the buy box seller you are. Winning: how far the next seller is above you.
+  const gapOf = (i) => {
+    const f = rowFacts(i);
+    const holder = f.sellers.find((x) => x.isBB) || null;
+    const yours = f.me ? f.me.price : f.during > 0 ? f.during : null;
+    if (f.lost) return { yours, kind: "r", gap: f.me && holder ? round2m(f.me.total - holder.total) : yours != null ? round2m(yours - f.bb.price) : null };
+    if (f.bb && f.mine) { const r = raiseFor(f); return { yours, kind: "g", gap: r && !r.only && r.gap > 0 ? -r.gap : null, r }; }
+    return { yours, kind: "x", gap: null };
+  };
+  const gaps = new Map(ordered.filter((g) => !g.parent).map((g) => [g.i, gapOf(g.i)]));
+  const widest = Math.max(0.01, ...[...gaps.values()].map((x) => Math.abs(x.gap || 0)));
   for (const g of ordered) {
     if (g.parent) {
       const facts = g.all.map(rowFacts);
       const you = facts.filter((x) => x.mine).length, lost = facts.filter((x) => x.lost).length;
-      const host = facts[0];
-      const tr = document.createElement("tr");
-      tr.className = "m-row m-parent edge-" + (facts.some((x) => x.cheaper) ? "red" : facts.some((x) => x.lost) ? "amber" : you ? "green" : "none") + (g.all.includes(mSelected) ? " in-sel" : "");
-      tr.innerHTML = `<td><div class="m-grp"><span class="m-pill lw" title="Linnworks inventory SKU">LW</span><b>${esc(g.lw)}</b><span class="m-muted">${g.all.length} Walmart SKUs${you ? ` · ${you} winning` : ""}${lost ? ` · ${lost} losing` : ""}</span></div></td>`;
-      tr.addEventListener("click", (e) => {
+      const tr = document.createElement("div");
+      tr.className = "wb-grp" + (g.all.includes(mSelected) ? " in-sel" : "");
+      tr.innerHTML = `<b>${esc(g.lw)}</b><span>${g.all.length} Walmart SKUs${you ? ` · ${you} winning` : ""}${lost ? ` · ${lost} losing` : ""}</span>`;
+      tr.addEventListener("click", () => {
         if (!g.all.includes(mSelected)) mSelected = g.members[0];
         mEditing = null;
         renderMarket();
-        if (e.target.closest(".m-link-chip")) { e.preventDefault(); $("mLinkInput")?.focus(); }
       });
       tb.appendChild(tr);
       continue;
     }
     const i = g.i;
-    const f = rowFacts(i);
-    const tr = document.createElement("tr");
+    const f = rowFacts(i), box = f.it.buyBox, x = gaps.get(i);
+    const tr = document.createElement("div");
     tr.dataset.i = i;
-    tr.className = "m-row edge-" + f.edge + (i === mSelected ? " sel" : "") + (g.grouped ? " m-child" : "");
-    const reading = mScan.running && mScan.current && mScan.currentId === idOf(f.it);
-    // one list item: SKU (+ Funded badge) and who holds the buy box on the left, the status and the gap on the right
-    let st = "", sub, val = "";
-    if (reading && (mScan.step === "walmart" || mScan.step === "amazon")) {
-      sub = `<span class="m-reading"><span class="m-spin"></span>${mScan.step === "amazon" ? `Reading Amazon page ${mScan.stepN}…` : "Reading Walmart page…"}</span>`;
-    } else if (f.bb) {
-      const holder = f.sellers.find((s) => s.isBB) || null;
-      const gap = f.lost && f.me && holder ? round2m(f.me.total - holder.total) : null;
-      if (f.known) st = `<span class="m-st ${f.mine ? "w" : "l"}">${f.mine ? "Winning" : "Losing"}</span>`;
-      val = gap != null && Math.abs(gap) >= 0.005
-        ? `<b title="Your price with shipping, against the buy box seller's">${gap > 0 ? "+" : "−"}${fmt(Math.abs(gap))}</b>`
-        : `<b title="Buy box price">${fmt(f.bb.price)}</b>`;
-      const r = raiseFor(f);
-      sub = f.mine ? `Buy Box: <span class="m-st w">${esc(f.bb.seller || myStore)}</span>${r?.ok ? ` · <span class="m-up" title="Next seller ${esc(r.nextSeller)} is at ${fmt(r.next)} — suggested ${fmt(r.target)}">${fmt(r.gap)} less than next price</span>` : ""}`
-        : f.bb.seller ? `Buy Box: <span class="m-st l">${esc(f.bb.seller)}</span>` : "Buy Box: not read";
-      if (f.oos) st += `<span class="m-st n">Out of stock</span>`;
-    } else if (f.it.buyBox?.oos) { st = `<span class="m-st n">Out of stock</span>`; sub = "No price on the listing"; }
-    else if (f.it.buyBox?.robot) { st = `<span class="m-st n">Not read</span>`; sub = "Robot check — open the listing once to pass it"; }
-    else if (f.it.buyBox?.noBuyBox) sub = "No buy box reported";
-    else if (f.it.buyBox?.failed) { st = `<span class="m-st n">Not read</span>`; sub = "Couldn't read the page"; }
-    else sub = "Not scanned yet";
-    const fund = f.wf?.status === "enrolled" ? `<span class="m-fund" title="A Walmart-funded incentive is in effect">Walmart Funded</span>` : "";
-    tr.innerHTML = `<td><div class="m-li"><div class="g"><div class="t"><b>${esc(f.it.sku || f.it.itemId)}</b>${fund}</div><div class="s">${sub}</div></div><div class="e">${st}${val}</div></div></td>`;
-    tr.addEventListener("click", (e) => {
+    tr.className = "wb-row" + (i === mSelected ? " sel" : "") + (g.grouped ? " child" : "");
+    // the dot: red losing, green winning, amber a read that failed, grey nothing known
+    const dot = f.lost ? "r" : f.bb && f.mine ? "g" : box?.robot || box?.failed ? "a" : "x";
+    const reading = mScan.running && mScan.current && mScan.currentId === idOf(f.it) && (mScan.step === "walmart" || mScan.step === "amazon");
+    const held = reading ? `<span class="m-reading"><span class="m-spin"></span>Reading…</span>`
+      : f.bb ? (f.mine ? "You" : esc(f.bb.seller || "not read")) + (f.oos ? ` <i>out of stock</i>` : "")
+      : box?.oos ? "Out of stock" : box?.robot ? "Robot check" : box?.noBuyBox ? "No buy box" : box?.failed ? "Couldn't read" : "Not scanned";
+    const tags = (f.wf?.status === "enrolled" ? `<span class="wb-tag" title="A Walmart-funded incentive is in effect">funded</span>` : "")
+      + (x.r?.ok ? `<span class="wb-tag up" title="Next seller ${esc(x.r.nextSeller)} is at ${fmt(x.r.next)} — suggested ${fmt(x.r.target)}">↑ room</span>` : "");
+    const gapHtml = x.gap == null ? `<span class="gp x"><i class="t"></i>—</span>`
+      : `<span class="gp ${x.kind}" title="${x.kind === "r" ? "Your price with shipping, above the buy box seller's" : "The next seller is this far above you"}"><i class="t"><i style="width:${Math.max(6, Math.round((Math.abs(x.gap) / widest) * 100))}%"></i></i>${Math.abs(x.gap) < 0.005 ? "" : x.gap > 0 ? "+" : "−"}${money(Math.abs(x.gap))}</span>`;
+    const pf = profitFacts(i);
+    const mk = pf.margin == null ? "x" : pf.profit < 0 ? "bad" : pf.margin < MIN_MARGIN_PCT ? "warn" : "ok";
+    const mt = pf.margin == null ? "—" : `${pf.margin < 0 ? "−" : ""}${Math.abs(pf.margin).toFixed(1)}%`;
+    const mTitle = pf.price == null ? "" : pf.margin == null ? "Type a cost in the Profit box to see your margin" : pf.at === "match" ? `Your margin if you match the buy box (${fmt(pf.price)})` : `Your margin at ${fmt(pf.price)}`;
+    tr.innerHTML = `<span class="d ${dot}"></span><span class="sku"><b>${esc(f.it.sku || f.it.itemId)}</b>${tags}</span><span class="n">${x.yours != null ? money(x.yours) : "—"}</span><span class="n">${f.bb ? money(f.bb.price) : "—"}</span>${gapHtml}<span class="hd">${held}</span><span class="n mg ${mk}" title="${esc(mTitle)}">${mt}</span>`;
+    tr.addEventListener("click", () => {
       mSelected = i;
       mEditing = null;
       renderMarket();
-      if (e.target.closest(".m-link-chip")) { e.preventDefault(); $("mLinkInput")?.focus(); }
     });
     tb.appendChild(tr);
   }
   // the filter chips, each with how many listings it holds
   const allFacts = items.map((_, i) => i).filter((i) => idOf(items[i])).map(rowFacts);
+  const pfAll = items.map((_, i) => i).filter((i) => idOf(items[i])).map(pfOf);
   const filterCount = { all: allFacts.length, lost: allFacts.filter((f) => f.lost).length, won: allFacts.filter((f) => f.mine).length,
     oos: allFacts.filter((f) => f.it.buyBox?.oos).length, missed: allFacts.filter((f) => f.missed).length,
-    wf: allFacts.filter((f) => f.wf?.status === "enrolled").length };
+    wf: allFacts.filter((f) => f.wf?.status === "enrolled").length,
+    pfok: pfAll.filter((k) => k === "pfok").length, pflow: pfAll.filter((k) => k === "pflow").length, pfnone: pfAll.filter((k) => k === "pfnone").length };
   // the Walmart-funded chip appears once the list has been read
   document.querySelector("#mFilters .m-wf-chip").classList.toggle("hidden", !wfLoaded());
   if (mFilter === "wf" && !wfLoaded()) mFilter = "all";
   document.querySelectorAll("#mFilters .m-chip").forEach((b) => {
     b.classList.toggle("active", mFilter === b.dataset.f);
-    b.querySelector(".n").textContent = ` ${filterCount[b.dataset.f]}`;
+    b.querySelector(".n").textContent = String(filterCount[b.dataset.f]);
   });
   $("mListCount").textContent = `${rows.length} of ${allFacts.length}`;
   $("mExportLabel").textContent = `Export ${mFilter === "all" && !mSearch ? "all" : FILTER_NAME[mFilter] || "shown"} · ${rows.length}`;
@@ -499,7 +512,9 @@ function renderMarketNow() {
   const raiseN = raiseRows().length;
   $("mRaiseBtn").classList.toggle("active", mFilter === "raise");
   $("mRaiseBtn").classList.toggle("has-raise", raiseN > 0);
-  $("mRaiseBtn").querySelector(".n").textContent = raiseN ? ` · ${raiseN}` : "";
+  $("mRaiseBtn").querySelector(".n").textContent = String(raiseN);
+  // the status bar: who you are and the score
+  $("wbStat").innerHTML = `<span class="who"><i></i>${esc(myStore)}</span><span>${filterCount.lost} losing</span><span>${filterCount.won} winning</span>${filterCount.pfok ? `<span>${filterCount.pfok} OK to match</span>` : ""}`;
   if (!mScan.running) {
     const next = nextScanAt();
     const nextText = next ? ` · next scan ${next <= Date.now() ? "due now" : when(next)}` : "";
@@ -520,6 +535,7 @@ function renderScanBar() {
   btn.querySelector("span").textContent = mScan.running ? (mScan.stop ? "Stopping…" : "Stop scan") : mResume ? `Resume scan · ${mResume.ids.length} left` : "Scan now";
   $("mScanOverBtn").classList.toggle("hidden", !(mResume && !mScan.running));
   $("mProgress").classList.toggle("hidden", !mScan.running);
+  renderScanBox();
   if (!mScan.running) return;
   $("mLastScan").classList.remove("warn");
   const el = Date.now() - mScan.startedAt;
@@ -530,6 +546,42 @@ function renderScanBar() {
     ? mScan.current
     : `Reading ${Math.min(mScan.done + 1, mScan.total)} of ${mScan.total} · ${mScan.current}${leftText}`;
   $("mProgBar").style.width = `${Math.max(3, Math.round((mScan.done / Math.max(1, mScan.total)) * 100))}%`;
+}
+
+// The Scan box in the side column. Idle: when the last scan was, when the next one is due.
+// Running: how far, the score so far (green winning, red losing, grey the rest), time left,
+// and the listing being read.
+function renderScanBox() {
+  const el = $("wbScan");
+  if (!el) return;
+  $("wbScanH").textContent = mScan.running ? "Scanning" : "Scan";
+  let html;
+  if (mScan.running) {
+    const total = Math.max(1, mScan.total), pct = Math.round((mScan.done / total) * 100);
+    let won = 0, lost = 0, other = 0;
+    for (let i = 0; i < items.length; i++) {
+      const bb = items[i].buyBox;
+      if (!bb || !idOf(items[i]) || (bb.at || bb.missedAt || 0) < mScan.startedAt) continue;
+      const f = rowFacts(i);
+      if (f.bb && f.mine) won++; else if (f.lost) lost++; else other++;
+    }
+    const read = mScan.done - (mScan.base || 0);
+    const left = read > 0 ? Math.round(((Date.now() - mScan.startedAt) / read) * (mScan.total - mScan.done) / 1000) : null;
+    const w = (n) => `${Math.round((n / total) * 1000) / 10}%`;
+    html = `<div class="wb-prog"><div class="big"><b>${pct}%</b><span>${mScan.done} of ${mScan.total}</span></div>
+      <div class="tr"><i class="g" style="width:${w(won)}"></i><i class="r" style="width:${w(lost)}"></i><i class="x" style="width:${w(other)}"></i></div>
+      <div class="score"><span class="g">${won} winning</span><span class="r">${lost} losing</span>${other ? `<span>${other} other</span>` : ""}</div>
+      <small>${mScan.stop ? "Stopping…" : left != null ? `about ${left >= 90 ? Math.round(left / 60) + " min" : left + " s"} left` : "starting…"}</small>
+      <small class="cur" title="${esc(mScan.current || "")}">${esc(mScan.current || "")}</small></div>`;
+  } else {
+    const next = nextScanAt();
+    const took = mLastScanMs ? (mLastScanMs >= 90000 ? Math.round(mLastScanMs / 60000) + " min" : Math.round(mLastScanMs / 1000) + " s") : "";
+    html = `<div class="wb-kv" title="${mLastScan ? esc(`${mLastScanN || items.filter(idOf).length} listings${took ? " · " + took : ""}`) : ""}"><span>Last</span><b>${mLastScan ? esc(when(mLastScan)) : "never"}</b></div>
+      <div class="wb-kv"><span>Next</span><b>${next == null ? "—" : next <= Date.now() ? "due now" : esc(when(next))}</b></div>
+      <div class="wb-kv"><span>Auto</span><b>${bbx.settings.scheduleOn ? `every ${Math.min(48, Math.max(0.5, Number(bbx.settings.everyHours) || 3))}h` : "off"}</b></div>
+      ${mResume ? `<div class="wb-note">Stopped at ${mResume.total - mResume.ids.length} of ${mResume.total}</div>` : ""}${mNotice ? `<div class="wb-note warn">${esc(mNotice)}</div>` : ""}`;
+  }
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 
 // ---- rendering: the right panel (design B: identity card + Walmart card + Amazon card) ----
@@ -671,7 +723,7 @@ function renderPanel() {
   const fundBadge = wfx?.status === "enrolled" ? `<span class="m-fund">Walmart Funded</span>` : "";
   const sellBody = f.sellers.length
     ? `<table class="d-sellers"><thead><tr><th class="k">#</th><th>Seller</th><th class="r">Price</th></tr></thead><tbody>${f.sellers.map((s) =>
-      `<tr class="${s.mine ? "me" : ""}" data-price="${s.price}" data-seller="${esc(s.seller)}" title="Click to use this price as your min or max"><td class="k">${s.rank}</td><td title="${esc(s.shipNote || "")}">${esc(s.seller)}${s.isBB ? `<span class="d-tag">Buy box</span>` : ""}${s.mine ? `<span class="d-tag">You</span>` : ""}${s.wfs ? `<span class="d-tag wfs" title="Fulfilled by Walmart">WFS</span>` : ""}${s.condition ? `<span class="d-tag cond" title="Sold in another condition">${esc(s.condition)}</span>` : ""}</td><td class="r">${fmt(s.price)}</td></tr>`).join("")}</tbody></table>`
+      `<tr class="${[s.mine ? "me" : "", s.isBB ? "bb" : ""].filter(Boolean).join(" ")}" data-price="${s.price}" data-seller="${esc(s.seller)}" title="Click to use this price as your min or max"><td class="k">${s.rank}</td><td title="${esc(s.shipNote || "")}">${esc(s.seller)}${s.isBB ? `<span class="d-tag bb">Buy box</span>` : ""}${s.mine ? `<span class="d-tag you">You</span>` : ""}${s.wfs ? `<span class="d-tag wfs" title="Fulfilled by Walmart">WFS</span>` : ""}${s.condition ? `<span class="d-tag cond" title="Sold in another condition">${esc(s.condition)}</span>` : ""}</td><td class="r">${fmt(s.price)}</td></tr>`).join("")}</tbody></table>`
     : sellersHtml;
   // the incentive, on one line: badge, your price crossed out, what the customer pays, days left
   const daysLeft = wfx?.end ? Math.ceil((new Date(wfx.end).getTime() - Date.now()) / 86400000) : null;
@@ -690,6 +742,7 @@ function renderPanel() {
         <button type="button" class="d-lk" id="mDiag" title="Copy diagnostics for this listing (to send when something looks wrong)">Diagnostics</button></span></div>
     </div>
     ${groupLine}
+    ${verdictHtml}
     <div class="d-two">
       <div class="d-col">
         <div class="m-card d-sell">
@@ -712,12 +765,19 @@ function renderPanel() {
       <div class="d-col">
         <div class="m-card d-rp" id="mRpCard"></div>
         <div class="m-card d-incbox"><div class="d-card-head"><h4>Incentive</h4></div><div class="d-inc">${incHtml}</div></div>
+        <div class="m-card d-pf" id="mPfCard"></div>
         ${mStoreEditing
           ? `<div class="m-store editing"><span class="m-muted">Your store on Walmart:</span><input id="mStoreInput" type="text" value="${esc(myStore)}" placeholder="Exactly as Walmart shows it" aria-label="Your store name on Walmart" /><span class="m-edit-actions"><button id="mStoreSave" class="primary">Save</button><button id="mStoreCancel">Cancel</button></span></div>`
           : `<div class="m-store"><span class="m-muted">Your store on Walmart:</span> <b>${esc(myStore)}</b> <a href="#" id="mStoreEdit">change</a></div>`}
       </div>
+    </div>
+    <div class="d-actions">
+      <button type="button" id="mFtMatch" title="Make your min the buy box price (M)" disabled>Match buy box</button>
+      <button type="button" id="mFtRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now (R)">Re-check</button>
+      <button type="button" class="primary" id="mFtPush" title="Send the waiting changes to Walmart (P)" disabled>Push</button>
     </div>`;
   renderRpCard();
+  renderPfCard();
   // wiring
   const note = p.querySelector("#mNote");
   let noteTimer = null;
@@ -731,6 +791,10 @@ function renderPanel() {
   note?.addEventListener("blur", () => { if (it.note !== undefined) saveQuiet(); });
   p.querySelectorAll("[data-sib]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); if (mktPane()) { select(Number(a.dataset.sib)); return; } mSelected = Number(a.dataset.sib); mEditing = null; renderMarket(); }));
   p.querySelector("#mRecheck")?.addEventListener("click", () => runMarketScan([i]));
+  // the buttons at the foot of the panel do what the links and the Repricer box do
+  p.querySelector("#mFtRecheck")?.addEventListener("click", () => runMarketScan([i]));
+  p.querySelector("#mFtPush")?.addEventListener("click", () => $("mRpPush")?.click());
+  p.querySelector("#mFtMatch")?.addEventListener("click", () => { const g = rowFacts(mSelected); if (g.bb && $("mRpMin")) { $("mRpMin").value = money(g.bb.price); rpEdit(); } });
   p.querySelector("#mReadPage")?.addEventListener("click", () => readPageFor(i));
   p.querySelector("#mSnapshot")?.addEventListener("click", async () => {
     if (!(await window.api.showPageSnapshot(it.itemId))) alert("No page snapshot is saved for this item. Re-check it to take one.");
@@ -793,6 +857,89 @@ function renderPanel() {
 
 function saveQuiet() { window.api.saveItems(items); }
 
+// ---- profit at the buy box price (the box under Incentive) ----------------------------
+// Cost, shipping and commission are the row's own numbers from the Incentive price list,
+// so a number typed here is the one the price list shows, and the other way round.
+const MIN_MARGIN_PCT = 10; // the least profit margin worth matching the buy box for
+function profitFacts(i) {
+  const f = rowFacts(i);
+  // the price the sum is done at: the buy box price, or ours while no buy box has been read
+  const price = f.bb ? f.bb.price : f.during > 0 ? f.during : null;
+  const at = !f.bb ? "yours" : f.mine ? "holding" : "match";
+  // Walmart's low incentive commission counts only for a price at least 4% under the Before
+  // price (MIN_REDUCTION_PCT, as on the price list); above that it charges the regular one
+  const before = safe(i, "before");
+  const comField = before > 0 && price != null && price > before * (1 - MIN_REDUCTION_PCT / 100) + 0.005 ? "regCom" : "incCom";
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  const cost = num(safe(i, "cost")), shipping = num(safe(i, "shipping")), com = num(safe(i, comField));
+  const ready = price != null && cost > 0;
+  const profit = ready ? price * (1 - com / 100) - cost - shipping : null;
+  return { price, at, comField, cost, shipping, com, profit, margin: ready ? (profit / price) * 100 : null };
+}
+function renderPfCard() {
+  const box = $("mPfCard");
+  if (!box) return;
+  if (!items[mSelected]) { box.innerHTML = ""; return; }
+  const p = profitFacts(mSelected);
+  const shown = (n) => (n > 0 ? String(Math.round(n * 100) / 100) : "");
+  const inc = p.comField === "incCom";
+  box.innerHTML = `<div class="d-card-head"><h4>Profit</h4><span class="m-muted" id="mPfAt"></span></div>
+    <div class="d-pf-body"><div class="d-kv">
+      <label for="mPfCost">cost</label><input class="d-in num" id="mPfCost" inputmode="decimal" value="${shown(p.cost)}" placeholder="0.00" />
+      <label for="mPfShip">shipping</label><input class="d-in num" id="mPfShip" inputmode="decimal" value="${shown(p.shipping)}" placeholder="0.00" />
+      <label for="mPfCom">commission</label><span class="d-pf-com"><input class="d-in num" id="mPfCom" inputmode="decimal" value="${String(Math.round(p.com * 100) / 100)}" /><i title="${inc ? "The During Incentive commission from your price list." : "This price is less than 4% under your Before price, so Walmart charges the regular commission."}">% · ${inc ? "incentive" : "regular"}</i></span>
+    </div></div><div class="d-pf-res" id="mPfRes"></div>`;
+  renderPfRes();
+}
+// the answer under the three boxes (drawn again on every key, the boxes are left alone)
+function renderPfRes() {
+  const el = $("mPfRes"), at = $("mPfAt");
+  if (!el || !items[mSelected]) return;
+  const p = profitFacts(mSelected);
+  if (at) at.textContent = p.price == null ? "" : `${p.at === "match" ? "if you match the buy box" : p.at === "holding" ? "at your buy box price" : "at your price"} · ${fmt(p.price)}`;
+  if (p.price == null) { el.innerHTML = `<span class="m-muted">Not scanned yet.</span>`; return; }
+  if (!(p.cost > 0)) { el.innerHTML = `<span class="m-muted">Type a cost to see your profit.</span>`; return; }
+  const kind = p.profit < 0 ? "bad" : p.margin < MIN_MARGIN_PCT ? "warn" : "ok";
+  const tag = kind === "bad" ? "Loss" : kind === "warn" ? `Under ${MIN_MARGIN_PCT}%` : p.at === "match" ? "OK to match" : "";
+  el.innerHTML = `<div><small>profit</small><b>${p.profit < 0 ? "−" : ""}$${money(Math.abs(p.profit))}</b></div><div><small>margin</small><b class="pc ${kind}">${p.margin < 0 ? "−" : ""}${Math.abs(p.margin).toFixed(1)}%</b></div>${tag ? `<span class="d-pf-tag ${kind}">${tag}</span>` : ""}`;
+}
+// typing in one of the three boxes: the row's number changes at once, the answer follows,
+// the file is saved a moment later; leaving the box makes it one step for Ctrl+Z
+let pfBefore = null, pfTimer = null;
+const pfBox = (t) => (t && /^mPf(Cost|Ship|Com)$/.test(t.id || "") ? t : null);
+$("mPanel").addEventListener("focusin", (e) => { if (pfBox(e.target)) pfBefore = JSON.stringify(items); });
+$("mPanel").addEventListener("keydown", (e) => {
+  if (!pfBox(e.target)) return;
+  e.stopPropagation(); // the sheet's and the tab's shortcuts stay out of these boxes
+  if (e.key === "Enter") e.target.blur();
+});
+$("mPanel").addEventListener("input", (e) => {
+  const box = pfBox(e.target), it = items[mSelected];
+  if (!box || !it) return;
+  const t = box.value.trim();
+  const field = box.id === "mPfCost" ? "cost" : box.id === "mPfShip" ? "shipping" : profitFacts(mSelected).comField;
+  const n = Number(t.replace(/[$,%\s]/g, ""));
+  const ok = t === "" ? box.id !== "mPfCom" : Number.isFinite(n) && n >= 0 && (box.id !== "mPfCom" || n < 100);
+  box.classList.toggle("bad", !ok);
+  if (!ok) return; // a half-typed or impossible number changes nothing
+  it[field] = t === "" ? 0 : n;
+  renderPfRes();
+  clearTimeout(pfTimer);
+  pfTimer = setTimeout(saveQuiet, 400);
+});
+$("mPanel").addEventListener("change", (e) => {
+  if (!pfBox(e.target)) return;
+  clearTimeout(pfTimer);
+  if (pfBefore && JSON.stringify(items) !== pfBefore) {
+    undoStack.push(JSON.parse(pfBefore));
+    if (undoStack.length > 100) undoStack.shift();
+    redoStack = [];
+    saveQuiet();
+    if (mktPane()) baseRender(); // the price list beside this panel shows the new number
+  }
+  pfBefore = JSON.stringify(items);
+});
+
 // ---- a seller's price as your min or max ---------------------------------------------
 // Click a seller in the table: a small pop-up offers to make that price the
 // minimum or the maximum. It only fills the Repricer box; nothing is sent
@@ -832,7 +979,8 @@ const VIEW_LABEL = { term: "Light view", termdark: "Dark view" };
 const viewOrder = () => ["term", "termdark"];
 const viewNext = () => { const o = viewOrder(); return o[(o.indexOf(viewName) + 1) % o.length]; };
 function applyView() {
-  document.body.classList.add("term");
+  document.body.classList.add("term", "wb");
+  $("wbViewBtn").textContent = VIEW_LABEL[viewNext()];
   document.body.classList.toggle("dark", viewName === "termdark");
   $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = VIEW_LABEL[viewNext()];
 }
@@ -844,6 +992,8 @@ function toggleView() {
   if (appTab === "sheet") dockListing(); // the pane's bar changes height between the looks
 }
 $("mViewBtn").addEventListener("click", toggleView);
+$("wbViewBtn").addEventListener("click", toggleView);
+$("railSet").addEventListener("click", () => $("mBbxBtn").click());
 $("sViewBtn").addEventListener("click", toggleView);
 // The header's Menu: export, import, scan settings and the view switch.
 const menuShow = (on) => { $("mMenu").classList.toggle("hidden", !on); $("mMenuBtn").setAttribute("aria-expanded", on ? "true" : "false"); };
@@ -900,14 +1050,19 @@ function renderActivity() {
   if (fresh) { actSeen = Date.now(); localStorage.setItem("actSeen", String(actSeen)); }
   const shown = act.filter((x) => actFilter === "all" || (actFilter === "push" && x.type === "push") || (actFilter === "scan" && x.type === "scan") || (actFilter === "problem" && actKind(x.result || "") === "l"));
   const f = (k, label) => `<button type="button" class="act-f${actFilter === k ? " on" : ""}" data-af="${k}">${label}</button>`;
+  // the changes typed but not pushed yet, as a second list in the dock
+  const waiting = rpOn() ? rPending().out : [];
+  const waitLines = waiting.map((c) => `<div class="act-ln go" data-sku="${esc(c.sku)}"><span class="act-ic a">…</span><span class="t"></span><span class="ty">change</span><b>${esc(c.sku)}</b><span class="tx">${esc(actChange(c, rBase(c.sku)))}</span><span class="rs"><button type="button" class="linkish" data-rpundo="${esc(c.sku)}">Undo</button></span></div>`).join("");
   el.className = "m-act";
-  el.innerHTML = `<div class="act-card"><div class="m-ph act-h" id="actHead" title="Collapse the activity log (A)"><span class="act-t"><i class="act-chev">▾</i>Activity</span>${f("all", "All")}${f("push", "Pushes")}${f("scan", "Scans")}${f("problem", "Problems")}${live}<span class="r"><span class="act-hint">Hide</span></span></div>
+  el.innerHTML = `<div class="act-card"><div class="m-ph act-h" id="actHead" title="Collapse the activity log (A)"><span class="act-t"><i class="act-chev">▾</i>Activity</span>${f("all", "All")}${f("push", "Pushes")}${f("scan", "Scans")}${f("problem", "Problems")}<button type="button" class="act-f wait${actFilter === "waiting" ? " on" : ""}" data-af="waiting">Changes waiting · <span id="actWaitN">${waiting.length}</span></button>${live}<span class="r"><span class="act-hint">Hide</span></span></div>
     <div class="act-cols"><span></span><span>When</span><span>Type</span><span>SKU</span><span>What changed</span><span class="rs">Result</span></div>
-    <div class="act-lines">${shown.length ? shown.map(line).join("") : `<div class="act-none">${act.length ? "Nothing of this kind yet." : "Nothing yet. Pushes, scans and imports will show up here."}</div>`}</div></div>`;
+    <div class="act-lines">${actFilter === "waiting" ? (waitLines || `<div class="act-none">No changes waiting.</div>`) : shown.length ? shown.map(line).join("") : `<div class="act-none">${act.length ? "Nothing of this kind yet." : "Nothing yet. Pushes, scans and imports will show up here."}</div>`}</div></div>`;
 }
 $("mActivity").addEventListener("click", (e) => {
   const f = e.target.closest("[data-af]");
   if (f) { actFilter = f.dataset.af; renderActivity(); return; }
+  const un = e.target.closest("[data-rpundo]");
+  if (un) { delete rEdits[rKey(un.dataset.rpundo)]; rSave(); renderMarket(); return; }
   const ln = e.target.closest(".act-ln.go");
   if (ln) { // a push line jumps to its listing
     const k = ln.dataset.sku.toLowerCase();
@@ -1023,6 +1178,13 @@ function renderRpFoot() {
     html = `${tip ? `<div class="d-tip">${tip}</div>` : ""}<button type="button" class="primary wide" id="mRpPush" ${off ? "disabled" : ""}>${label}</button>${under ? `<div class="d-foot">${under}</div>` : ""}${waiting}`;
   }
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  // the panel's foot: Push says and does what the box's own button does; Match is on for a
+  // losing listing whose min can be typed and is not at the buy box yet
+  const ftPush = $("mFtPush"), boxPush = $("mRpPush"), ftMatch = $("mFtMatch");
+  if (ftPush) { ftPush.textContent = boxPush ? boxPush.textContent.replace(/ to Walmart$/i, "") : "Push"; ftPush.disabled = !boxPush || boxPush.disabled; }
+  if (ftMatch) { const g = rowFacts(mSelected); ftMatch.disabled = !($("mRpMin") && g.bb && g.lost && Math.abs(rNum($("mRpMin").value) - g.bb.price) >= 0.005); }
+  const waitN = $("actWaitN");
+  if (waitN) { const n = String(rPending().out.length); if (waitN.textContent !== n) { waitN.textContent = n; if (actFilter === "waiting") renderActivity(); } }
   const note = $("mRpNote"), nh = rpNoteHtml();
   if (note && note.dataset.html !== nh) { note.innerHTML = nh; note.dataset.html = nh; }
 }
@@ -1719,7 +1881,7 @@ $("mRetryBtn").addEventListener("click", () => {
 $("mSearch").addEventListener("keydown", (e) => e.stopPropagation());
 
 // The rows shown (the filter chip and the search in effect), as a sheet.
-const FILTER_NAME = { all: "all", lost: "losing", won: "winning", wf: "walmart-funded", oos: "out-of-stock", missed: "not-read" };
+const FILTER_NAME = { all: "all", lost: "losing", won: "winning", wf: "walmart-funded", oos: "out-of-stock", missed: "not-read", pfok: "ok-to-match", pflow: "under-10", pfnone: "no-cost" };
 function marketRows(indices) {
   return indices.map((i) => {
     const f = rowFacts(i);
@@ -1818,7 +1980,7 @@ window.addEventListener("keydown", (e) => {
     const rows = mOrder;
     const at = rows.indexOf(mSelected);
     const ni = Math.min(rows.length - 1, Math.max(0, at + (e.key === "ArrowDown" ? 1 : -1)));
-    if (rows[ni] != null) { mSelected = rows[ni]; mEditing = null; renderMarket(); document.querySelector(`#mTbody tr[data-i="${rows[ni]}"]`)?.scrollIntoView({ block: "nearest" }); }
+    if (rows[ni] != null) { mSelected = rows[ni]; mEditing = null; renderMarket(); document.querySelector(`#mTbody [data-i="${rows[ni]}"]`)?.scrollIntoView({ block: "nearest" }); }
   }
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (!document.querySelector(".modal-overlay:not(.hidden)") && !e.repeat) {

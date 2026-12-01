@@ -1760,3 +1760,24 @@ body.term #side .app-head .badge { border: 0; box-shadow: inset 0 0 0 1px rgba(2
 .r-chg-t td span { color: #47527A; }
 .r-chg-t td span.new { color: #101936; font-weight: 600; }
 .r-chg-t td.off { color: #B4321F; font-weight: 600; }
+
+/* ---- the Profit box (Market, under Incentive) ---------------------------------------------
+   Three boxes (cost, shipping, commission) and the answer: profit and margin at the buy box price. */
+#market .d-pf { padding: 0; }
+#market .d-pf-body { padding: 10px 12px 12px; }
+#market .d-pf-com { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#market .d-pf-com .d-in { width: 84px; flex: none; }
+#market .d-pf-com i { font-style: normal; font-size: 12.5px; color: #6B7693; white-space: nowrap; }
+#market .d-in.bad { border-color: #C2321F; }
+#market .d-pf-res { display: flex; align-items: flex-end; gap: 18px; min-height: 42px; padding: 8px 12px 10px; border-top: 1px solid #C9D6FF; background: #F7F9FF; }
+#market .d-pf-res small { display: block; font-size: 11.5px; color: #6B7693; }
+#market .d-pf-res b { display: block; font-size: 19px; font-weight: 700; line-height: 1.25; color: #101936; font-variant-numeric: tabular-nums; }
+#market .d-pf-res b.pc { font-size: 15px; font-weight: 600; line-height: 1.6; }
+#market .d-pf-res b.pc.ok { color: #12804F; }
+#market .d-pf-res b.pc.warn { color: #B26A00; }
+#market .d-pf-res b.pc.bad { color: #C2321F; }
+#market .d-pf-res .m-muted { align-self: center; font-size: 13px; }
+#market .d-pf-tag { margin-left: auto; align-self: center; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #fff; padding: 2px 8px; white-space: nowrap; }
+#market .d-pf-tag.ok { background: #12804F; }
+#market .d-pf-tag.warn { background: #B26A00; }
+#market .d-pf-tag.bad { background: #C2321F; }
