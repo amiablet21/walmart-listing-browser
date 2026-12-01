@@ -116,11 +116,54 @@ function clip(r, vw, vh) {
   const w = Math.min(vw, Math.ceil(r.x + r.w)) - x, h = Math.min(vh, Math.ceil(r.y + r.h)) - y;
   return w > 0 && h > 0 ? { x, y, width: w, height: h } : null;
 }
-// On macOS the off-screen view's own surface comes back blank (a white strip
-// with only the page's floating button on it), so the picture is asked of the
-// page's renderer instead, through the debugger. Other systems keep
-// capturePage, which is known to work there. WLB_CDP_SHOTS=1 forces this path.
-const VIA_DEBUGGER = process.platform === "darwin" || process.env.WLB_CDP_SHOTS === "1";
+// Three ways of taking the picture, tried in turn until one is not blank:
+//   "paint"    the off-screen view's own frames (what it draws, handed over by Electron);
+//   "debugger" the page's renderer, asked through the debugger;
+//   "page"     capturePage.
+// The hidden reader is an off-screen view: it is never on a screen. On macOS both
+// "page" and "debugger" take their picture from the screen side of the view, so
+// there they come back white (v0.9–v0.14: a white picture in the pop-up). The
+// view's own frames need nothing from the screen, so macOS starts with "paint".
+// Other systems keep "page", which is known to work there.
+// WLB_SHOTS=paint|debugger|page forces a way (WLB_CDP_SHOTS=1 is the old name for debugger).
+const WAYS = ["paint", "debugger", "page"];
+const FIRST_WAY = WAYS.includes(process.env.WLB_SHOTS) ? process.env.WLB_SHOTS
+  : process.env.WLB_CDP_SHOTS === "1" ? "debugger" : process.platform === "darwin" ? "paint" : "page";
+// The next frame the off-screen view draws (a full repaint is asked for), or null.
+function nextFrame(v, ms) {
+  return new Promise((resolve) => {
+    const wc = v.webContents;
+    let done = false;
+    const end = (img) => { if (done) return; done = true; clearTimeout(timer); try { wc.off("paint", onPaint); } catch { /* view gone */ } resolve(img); };
+    const onPaint = (_e, _dirty, image) => end(image);
+    const timer = setTimeout(() => end(null), ms);
+    try {
+      wc.on("paint", onPaint);
+      if (!wc.isPainting()) wc.startPainting();
+      wc.invalidate();
+    } catch { end(null); }
+  });
+}
+async function grabViaPaint(v, rect) {
+  try {
+    if (!v.webContents.isOffscreen()) return null; // only an off-screen view hands its frames over
+    let frame = await nextFrame(v, 2000);
+    // a frame asked for right after a scroll can still be the one from before it: take the one after
+    const later = frame ? await nextFrame(v, 700) : null;
+    if (later) frame = later;
+    if (!frame || frame.isEmpty()) return null;
+    const p = pixels(frame);
+    const vw = (await run(v, "window.innerWidth")) || frame.getSize().width;
+    const k = p.w / Math.max(1, vw); // frame pixels per page pixel (2 on a Retina screen)
+    const x = Math.max(0, Math.round(rect.x * k)), y = Math.max(0, Math.round(rect.y * k));
+    const w = Math.min(p.w - x, Math.round(rect.width * k)), h = Math.min(p.h - y, Math.round(rect.height * k));
+    if (w <= 0 || h <= 0) return null;
+    const out = Buffer.allocUnsafe(w * h * 4);
+    for (let r = 0; r < h; r++) p.data.copy(out, r * w * 4, ((y + r) * p.w + x) * 4, ((y + r) * p.w + x + w) * 4);
+    const img = nativeImage.createFromBitmap(out, { width: w, height: h, scaleFactor: k });
+    return img && !img.isEmpty() ? img : null;
+  } catch { return null; }
+}
 async function grabViaDebugger(v, rect) {
   const dbg = v.webContents.debugger;
   const mine = !dbg.isAttached();
@@ -140,10 +183,10 @@ async function grabViaDebugger(v, rect) {
   } catch { return null; }
   finally { if (mine) { try { dbg.detach(); } catch { /* already detached */ } } }
 }
-let viaDebugger = VIA_DEBUGGER; // flipped for one retry when a picture comes out blank
+let way = FIRST_WAY; // changed for the retries when a picture comes out blank
 async function grab(v, rect) {
-  if (viaDebugger && rect) {
-    const img = await grabViaDebugger(v, rect);
+  if (rect && way !== "page") {
+    const img = way === "paint" ? await grabViaPaint(v, rect) : await grabViaDebugger(v, rect);
     if (img) return img;
   }
   const img = await v.webContents.capturePage(rect || undefined);
@@ -172,6 +215,7 @@ async function captureTall(v, kind, g) {
   const extra = g.scroll ? g.scroll.scrollH - g.scroll.clientH : 0;
   const height = Math.min(MAX_HEIGHT, Math.ceil(g.vh + extra + 40));
   if (g.vh + extra + 40 > MAX_HEIGHT) return null; // too long for one image: stitch what fits
+  if (way === "paint" && v.webContents.isOffscreen()) return null; // a frame is as tall as the view, never taller: stitch
   const dbg = v.webContents.debugger;
   let attached = false;
   try {
@@ -298,14 +342,18 @@ async function captureChecked(v, kind) {
   await wait(600);
   const second = await captureOnce(v, kind);
   if (second && !mostlyBlank(second.png)) return { ...second, how: second.how + "+settled" };
-  viaDebugger = !viaDebugger;
-  let third = null;
-  try { third = await captureOnce(v, kind); } finally { viaDebugger = !viaDebugger; }
-  if (third && !mostlyBlank(third.png)) return { ...third, how: third.how + "+other" };
+  const tried = [way];
+  for (const other of WAYS.filter((w) => w !== FIRST_WAY)) {
+    let next = null;
+    way = other;
+    try { next = await captureOnce(v, kind); } finally { way = FIRST_WAY; }
+    tried.push(other);
+    if (next && !mostlyBlank(next.png)) return { ...next, how: `${next.how}+${other}` };
+  }
   let fullPng = null;
   try { const img = await v.webContents.capturePage(); if (img && !img.isEmpty()) fullPng = img.toPNG(); } catch { /* view gone */ }
   return { ...(second || first), blank: true, fullPng,
-    debug: { platform: process.platform, viaDebugger, kind, how: (second || first).how, before: diag, after: await run(v, DIAG_SCRIPT), geometry: await run(v, GEOM_SCRIPT(kind)) } };
+    debug: { platform: process.platform, way: FIRST_WAY, tried, offscreen: (() => { try { return v.webContents.isOffscreen(); } catch { return null; } })(), kind, how: (second || first).how, before: diag, after: await run(v, DIAG_SCRIPT), geometry: await run(v, GEOM_SCRIPT(kind)) } };
 }
 async function captureOnce(v, kind) {
   try {
