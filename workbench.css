@@ -19,12 +19,14 @@ body.wb {
   --wb-acc: #1F45C4; --wb-acc-text: #1F45C4; --wb-on-acc: #FFFFFF; --wb-sel: #E4ECFF; --wb-card: #FFFFFF; --wb-in: #FFFFFF;
   --wb-red: #C2321F; --wb-green: #12804F; --wb-amber: #A66A00; --wb-status: #1F45C4;
   --wb-mono: "Geist Mono", "JetBrains Mono", Consolas, monospace;
+  --wb-under: #B4BBCB; /* the line a typed value sits on */
 }
 body.wb.dark {
   --wb-win: #15171C; --wb-rail: #111317; --wb-side: #16181D; --wb-mid: #181A20; --wb-pane: #16181D;
   --wb-line: #262931; --wb-soft: #1E2129; --wb-text: #D9DCE3; --wb-mut: #8D93A3; --wb-dim: #5F6574;
   --wb-acc: #6B74D6; --wb-acc-text: #AEB4F5; --wb-on-acc: #FFFFFF; --wb-sel: #232842; --wb-card: #1C1F27; --wb-in: #111317;
   --wb-red: #E5746B; --wb-green: #7FC98A; --wb-amber: #E0B05A; --wb-status: #5660C9;
+  --wb-under: #3A3E49;
 }
 
 /* ---- the rail: the three tabs, on every screen, each with its picture and its name --------
@@ -103,8 +105,8 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   /* ---- the middle: search, the table, the dock ---- */
   & .wb-mid:is(.wbx, .wbx *) { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; background: var(--wb-mid); }
   & .wb-mh:is(.wbx, .wbx *) { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--wb-line); color: var(--wb-mut); }
-  & .wb-search:is(.wbx, .wbx *) { display: flex; align-items: center; width: min(400px, 60%); background: var(--wb-in); border: 1px solid var(--wb-line); border-radius: 6px !important; padding: 0 10px; }
-  & .wb-search:focus-within:is(.wbx, .wbx *) { border-color: var(--wb-acc); }
+  & .wb-search:is(.wbx, .wbx *) { display: flex; align-items: center; width: min(400px, 60%); border-bottom: 1px solid var(--wb-under); padding: 0 2px; }
+  & .wb-search:focus-within:is(.wbx, .wbx *) { border-bottom-color: var(--wb-acc); box-shadow: 0 1px 0 var(--wb-acc); }
   & .wb-search:is(.wbx, .wbx *) input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--wb-text); padding: 6px 2px; }
   & .wb-search:is(.wbx, .wbx *) input::placeholder { color: var(--wb-dim); }
   & .wb-search:is(.wbx, .wbx *) kbd { font: 12px var(--wb-mono); color: var(--wb-dim); }
@@ -217,7 +219,7 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .m-store:is(.wbx, .wbx *) { order: 6; margin-top: 14px; font-size: 12.5px; color: var(--wb-mut); }
   & .m-store:is(.wbx, .wbx *) b { font-weight: 600; color: var(--wb-text); }
   & .m-store:is(.wbx, .wbx *) a { color: var(--wb-acc-text); }
-  & .m-store:is(.wbx, .wbx *) input { margin: 0 6px; padding: 4px 8px; background: var(--wb-in); border: 1px solid var(--wb-line); border-radius: 6px !important; }
+  & .m-store:is(.wbx, .wbx *) input { margin: 0 6px; padding: 3px 2px; background: none; border: 0; border-bottom: 1px solid var(--wb-under); outline: 0; }
   & .m-store:is(.wbx, .wbx *) button { margin-right: 6px; padding: 3px 10px; border: 1px solid var(--wb-line); border-radius: 6px !important; background: var(--wb-card); }
   & .d-card-head:is(.wbx, .wbx *) { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
   & .d-card-head:is(.wbx, .wbx *) h4 { margin: 0; font-size: 11px; font-weight: 400; letter-spacing: .09em; text-transform: uppercase; color: var(--wb-dim); }
@@ -242,18 +244,25 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .m-raise-head:is(.wbx, .wbx *) b { color: var(--wb-green); }
   & .m-raise-go:is(.wbx, .wbx *) { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; }
   & .m-raise-go:is(.wbx, .wbx *) b { font-family: var(--wb-mono); }
-  & .m-notes:is(.wbx, .wbx *) textarea { display: block; width: 100%; min-height: 52px; resize: vertical; background: var(--wb-in); border: 1px solid var(--wb-line); border-radius: 6px !important; padding: 7px 10px; color: var(--wb-text); outline: 0; }
+  & .m-notes:is(.wbx, .wbx *) textarea { display: block; width: 100%; min-height: 48px; resize: vertical; background: none; border: 0; border-bottom: 1px solid var(--wb-under); padding: 4px 2px 6px; color: var(--wb-text); outline: 0; }
   & .m-notes:is(.wbx, .wbx *) textarea::placeholder { color: var(--wb-dim); }
-  & .m-notes:is(.wbx, .wbx *) textarea:focus { border-color: var(--wb-acc); }
+  & .m-notes:is(.wbx, .wbx *) textarea:focus { border-bottom-color: var(--wb-acc); box-shadow: 0 1px 0 var(--wb-acc); }
 
-  /* the Repricer and Profit boxes: three fields in a row, the label over each */
-  & .d-kv:is(.wbx, .wbx *) { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px; }
-  & .d-pf:is(.wbx, .wbx *) .d-kv { grid-template-columns: 1fr 1fr 1fr; }
-  & .d-kv:is(.wbx, .wbx *) label { font-size: 11.5px; color: var(--wb-mut); }
-  & .d-in:is(.wbx, .wbx *) { width: 100%; min-width: 0; background: var(--wb-in); border: 1px solid var(--wb-line); border-radius: 6px !important; padding: 6px 8px; color: var(--wb-text); font: 12.5px var(--wb-mono); outline: 0; }
-  & .d-in:focus:is(.wbx, .wbx *) { border-color: var(--wb-acc); }
-  & .d-in.c:is(.wbx, .wbx *) { border-color: var(--wb-acc); background: var(--wb-sel); }
-  & .d-in.bad:is(.wbx, .wbx *) { border-color: var(--wb-red); }
+  /* Every value that can be typed sits on a line, with no box round it (picked from
+     docs/preview/value-box-shapes.png). The line turns to the accent while it is typed in. */
+  & .d-form:is(.wbx, .wbx *) { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  & .d-f:is(.wbx, .wbx *) { display: block; min-width: 0; }
+  & .d-f.w3:is(.wbx, .wbx *) { grid-column: span 3; }
+  & .d-f:is(.wbx, .wbx *) > span:first-child { display: block; margin-bottom: 1px; font-size: 11.5px; color: var(--wb-mut); }
+  & .d-box:is(.wbx, .wbx *) { display: flex; align-items: center; min-height: 32px; padding: 0 2px; border-bottom: 1px solid var(--wb-under); }
+  & .d-box:focus-within:is(.wbx, .wbx *) { border-bottom-color: var(--wb-acc); box-shadow: 0 1px 0 var(--wb-acc); }
+  & .d-box:is(.wbx, .wbx *) em { flex: none; margin-right: 5px; font-style: normal; color: var(--wb-dim); }
+  & .d-box:is(.wbx, .wbx *) u { flex: none; margin-left: 6px; text-decoration: none; font-size: 12px; color: var(--wb-dim); white-space: nowrap; }
+  & .d-in:is(.wbx, .wbx *) { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; padding: 0; color: var(--wb-text); font: 14px "Geist", "Inter", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  & .d-in:is(.wbx, .wbx *)::placeholder { color: var(--wb-dim); }
+  & .d-box:has(.d-in.c):is(.wbx, .wbx *) { border-bottom-color: var(--wb-acc); }
+  & .d-in.c:is(.wbx, .wbx *) { color: var(--wb-acc-text); }
+  & .d-box:has(.d-in.bad):is(.wbx, .wbx *) { border-bottom-color: var(--wb-red); box-shadow: 0 1px 0 var(--wb-red); }
   & .d-rp-body:is(.wbx, .wbx *) > p { margin: 0 0 8px; color: var(--wb-mut); }
   & button.wide:is(.wbx, .wbx *) { display: block; width: 100%; padding: 8px; border: 1px solid var(--wb-line); border-radius: 6px !important; background: var(--wb-card); color: var(--wb-text); }
   & button.wide.primary:is(.wbx, .wbx *) { background: var(--wb-acc); border-color: var(--wb-acc); color: var(--wb-on-acc); font-weight: 600; }
@@ -267,18 +276,14 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .d-wait-row:is(.wbx, .wbx *) { display: flex; align-items: baseline; gap: 8px; }
   & .d-wait-row:is(.wbx, .wbx *) span { flex: 1; min-width: 0; color: var(--wb-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .d-wait-row:is(.wbx, .wbx *) b { font-weight: 400; font-family: var(--wb-mono); }
-  & .d-pf-com:is(.wbx, .wbx *) { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  & .d-pf-com:is(.wbx, .wbx *) .d-in { flex: 1 1 44px; }
-  & .d-pf-com:is(.wbx, .wbx *) i { flex: none; font-style: normal; font-size: 11.5px; color: var(--wb-dim); white-space: nowrap; }
-  & .d-pf-res:is(.wbx, .wbx *) { display: flex; align-items: center; gap: 14px; min-height: 40px; margin-top: 9px; padding: 8px 12px; background: var(--wb-card); border: 1px solid var(--wb-line); border-radius: 8px !important; }
-  & .d-pf-res:is(.wbx, .wbx *) > div { display: flex; align-items: baseline; gap: 5px; }
+  & .d-pf-res:is(.wbx, .wbx *) { display: flex; align-items: baseline; gap: 8px; min-height: 30px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--wb-line); }
   & .d-pf-res:is(.wbx, .wbx *) small { font-size: 12px; color: var(--wb-mut); }
-  & .d-pf-res:is(.wbx, .wbx *) b { font: 600 17px var(--wb-mono); }
-  & .d-pf-res:is(.wbx, .wbx *) b.pc { font-size: 13px; }
+  & .d-pf-res:is(.wbx, .wbx *) b.v { font-size: 20px; font-weight: 600; line-height: 1.2; }
+  & .d-pf-res:is(.wbx, .wbx *) b.pc { margin-left: 4px; font-size: 14px; font-weight: 600; }
   & .d-pf-res:is(.wbx, .wbx *) b.pc.ok { color: var(--wb-green); }
   & .d-pf-res:is(.wbx, .wbx *) b.pc.warn { color: var(--wb-amber); }
   & .d-pf-res:is(.wbx, .wbx *) b.pc.bad { color: var(--wb-red); }
-  & .d-pf-tag:is(.wbx, .wbx *) { margin-left: auto; }
+  & .d-pf-tag:is(.wbx, .wbx *) { margin-left: auto; align-self: center; }
   & .d-inc:is(.wbx, .wbx *) { display: flex; align-items: baseline; gap: 10px; color: var(--wb-mut); }
   & .d-inc:is(.wbx, .wbx *) s { color: var(--wb-dim); font-family: var(--wb-mono); font-size: 12.5px; }
   & .d-inc:is(.wbx, .wbx *) b { font: 600 13px var(--wb-mono); color: var(--wb-text); }
@@ -296,8 +301,8 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & #paneOpenBtn { display: none; }
   & #findBar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--wb-line); background: var(--wb-mid); color: var(--wb-mut); }
   & #findBar .find-icon { display: none; }
-  & #findBar #findInput { width: min(400px, 55%); background: var(--wb-in); border: 1px solid var(--wb-line); border-radius: 6px !important; padding: 6px 10px; color: var(--wb-text); outline: 0; }
-  & #findBar #findInput:focus { border-color: var(--wb-acc); }
+  & #findBar #findInput { width: min(400px, 55%); background: none; border: 0; border-bottom: 1px solid var(--wb-under); padding: 6px 2px; color: var(--wb-text); outline: 0; }
+  & #findBar #findInput:focus { border-bottom-color: var(--wb-acc); box-shadow: 0 1px 0 var(--wb-acc); }
   & #findBar #findInput::placeholder { color: var(--wb-dim); }
   & #findBar #findCount { font-size: 12px; }
   & #findBar button { border: 0; background: none; padding: 2px 6px; color: var(--wb-mut); }
@@ -406,7 +411,8 @@ body.wb #market#market#market #compBody .c-left { width: 330px; flex: none; back
 body.wb #market#market#market #compBody .c-left .m-ph { padding: 14px 20px 8px; background: none; border: 0; font-size: 11px; font-weight: 400; letter-spacing: .09em; text-transform: uppercase; color: var(--wb-dim); }
 body.wb #market#market#market #compBody .c-left .m-ph .r { color: var(--wb-dim); letter-spacing: 0; text-transform: none; font-family: var(--wb-mono); }
 body.wb #market#market#market #compBody .c-left .m-toolbar { padding: 0 10px 8px; background: none; border: 0; }
-body.wb #market#market#market #compBody .c-left .m-search { flex: 1; background: var(--wb-in); border: 1px solid var(--wb-line); border-radius: 6px !important; padding: 0 10px; }
+body.wb #market#market#market #compBody .c-left .m-search { flex: 1; margin: 0 10px; background: none; border: 0; border-bottom: 1px solid var(--wb-under); border-radius: 0 !important; padding: 0 2px; }
+body.wb #market#market#market #compBody .c-left .m-search:focus-within { border-bottom-color: var(--wb-acc); box-shadow: 0 1px 0 var(--wb-acc); }
 body.wb #market#market#market #compBody .c-left .m-search::before { content: none; }
 body.wb #market#market#market #compBody .c-left .m-search svg { display: none; }
 body.wb #market#market#market #compBody .c-left .m-search input { background: none; border: 0; outline: 0; padding: 6px 2px; color: var(--wb-text); }
@@ -420,8 +426,8 @@ body.wb #market#market#market #compBody .c-row .c-pick.on { background: var(--wb
 body.wb #market#market#market #compBody .c-pickbar { margin: 8px 10px; border-radius: 6px !important; background: var(--wb-acc); color: var(--wb-on-acc); }
 body.wb #market#market#market #compBody .c-add { padding: 10px 20px 14px; background: none; border-top: 1px solid var(--wb-line); }
 body.wb #market#market#market #compBody .c-add b { font-size: 11px; font-weight: 400; letter-spacing: .09em; text-transform: uppercase; color: var(--wb-dim); }
-body.wb #market#market#market #compBody :is(.c-add, #cPanel) input { background: var(--wb-in); border-color: var(--wb-line); border-radius: 6px !important; color: var(--wb-text); }
-body.wb #market#market#market #compBody :is(.c-add, #cPanel) input:focus { border-color: var(--wb-acc); outline: 0; box-shadow: none; }
+body.wb #market#market#market #compBody :is(.c-add, #cPanel) input { background: none; border: 0; border-bottom: 1px solid var(--wb-under); border-radius: 0 !important; padding-left: 2px; padding-right: 2px; color: var(--wb-text); }
+body.wb #market#market#market #compBody :is(.c-add, #cPanel) input:focus { border-bottom-color: var(--wb-acc); outline: 0; box-shadow: 0 1px 0 var(--wb-acc); }
 body.wb #market#market#market #compBody .c-add button, body.wb #market#market#market #cPanel button:not(.d-lk):not(.act-f):not(.linkish):not(.primary) { background: var(--wb-card); border-color: var(--wb-line); border-radius: 6px !important; color: var(--wb-text); }
 body.wb #market#market#market #cPanel { background: var(--wb-mid); }
 body.wb #market#market#market #cPanel button.primary { background: var(--wb-acc); border-color: var(--wb-acc); border-radius: 6px !important; color: var(--wb-on-acc); }
