@@ -236,14 +236,18 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .d-card-head:is(.wbx, .wbx *) h4 { margin: 0; font-size: 11px; font-weight: 400; letter-spacing: .09em; text-transform: uppercase; color: var(--wb-dim); }
   & .d-card-head:is(.wbx, .wbx *) .m-muted { font-size: 12px; }
 
-  & .d-sellers:is(.wbx, .wbx *) { width: 100%; border-collapse: collapse; }
-  & .d-sellers:is(.wbx, .wbx *) thead { display: none; }
-  & .d-sellers:is(.wbx, .wbx *) td { padding: 5px 0; border-top: 1px solid var(--wb-soft); }
+  /* the sellers, as a grid: a line round it, a line between every row and every column */
+  & .d-sellers:is(.wbx, .wbx *) { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--wb-line); border-radius: 8px !important; overflow: hidden; background: var(--wb-card); }
+  & .d-sellers:is(.wbx, .wbx *) th { padding: 6px 10px; background: var(--wb-soft); border-bottom: 1px solid var(--wb-line); font-size: 11px; font-weight: 400; letter-spacing: .04em; color: var(--wb-dim); text-align: left; white-space: nowrap; }
+  & .d-sellers:is(.wbx, .wbx *) td { padding: 7px 10px; border-top: 1px solid var(--wb-line); }
+  & .d-sellers:is(.wbx, .wbx *) :is(th, td) + :is(th, td) { border-left: 1px solid var(--wb-line); }
   & .d-sellers:is(.wbx, .wbx *) tbody tr:first-child td { border-top: 0; }
   & .d-sellers:is(.wbx, .wbx *) tbody tr { cursor: pointer; }
   & .d-sellers:is(.wbx, .wbx *) tbody tr:hover td { background: var(--wb-soft); }
-  & .d-sellers:is(.wbx, .wbx *) td.k { width: 24px; color: var(--wb-dim); font-family: var(--wb-mono); font-size: 12.5px; }
-  & .d-sellers:is(.wbx, .wbx *) td.r { text-align: right; font-family: var(--wb-mono); font-size: 12.5px; }
+  & .d-sellers:is(.wbx, .wbx *) :is(th, td).k { width: 34px; text-align: center; color: var(--wb-dim); font-family: var(--wb-mono); font-size: 12.5px; }
+  & .d-sellers:is(.wbx, .wbx *) :is(th, td).r { width: 1%; text-align: right; white-space: nowrap; }
+  & .d-sellers:is(.wbx, .wbx *) td.r { font-family: var(--wb-mono); font-size: 12.5px; }
+  & .d-sellers:is(.wbx, .wbx *) tr.me td { background: color-mix(in srgb, var(--wb-green) 9%, transparent); }
   & .d-sellers:is(.wbx, .wbx *) tr.bb td:not(.k) { color: var(--wb-amber); }
   & .d-sellers:is(.wbx, .wbx *) tr.me td:not(.k) { color: var(--wb-green); }
   & .d-tag:is(.wbx, .wbx *) { margin-left: 8px; font: 10px var(--wb-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--wb-dim); }
