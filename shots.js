@@ -116,6 +116,17 @@ function clip(r, vw, vh) {
   const w = Math.min(vw, Math.ceil(r.x + r.w)) - x, h = Math.min(vh, Math.ceil(r.y + r.h)) - y;
   return w > 0 && h > 0 ? { x, y, width: w, height: h } : null;
 }
+// The page can be zoomed: the hidden reader shares the zoom of the pane the user looks at
+// (Chromium keeps one zoom per site, not per view). Everything above is measured in the
+// page's own pixels; the view's are `zoom` times those. Without this a picture taken at 90%
+// zoom was cut from the wrong place: its left edge missing, the page behind showing through.
+const zoomOf = (v) => { try { return v.webContents.getZoomFactor() || 1; } catch { return 1; } };
+function toView(r, z) {
+  if (z === 1) return r;
+  // whole view pixels, kept inside the rectangle: a pixel too many shows a sliver of what is beside it
+  const x = Math.ceil(r.x * z - 0.01), y = Math.ceil(r.y * z - 0.01);
+  return { x, y, width: Math.max(1, Math.floor((r.x + r.width) * z + 0.01) - x), height: Math.max(1, Math.floor((r.y + r.height) * z + 0.01) - y) };
+}
 // Three ways of taking the picture, tried in turn until one is not blank:
 //   "paint"    the off-screen view's own frames (what it draws, handed over by Electron);
 //   "debugger" the page's renderer, asked through the debugger;
@@ -160,7 +171,7 @@ async function grabViaPaint(v, rect) {
     if (w <= 0 || h <= 0) return null;
     const out = Buffer.allocUnsafe(w * h * 4);
     for (let r = 0; r < h; r++) p.data.copy(out, r * w * 4, ((y + r) * p.w + x) * 4, ((y + r) * p.w + x + w) * 4);
-    const img = nativeImage.createFromBitmap(out, { width: w, height: h, scaleFactor: k });
+    const img = nativeImage.createFromBitmap(out, { width: w, height: h }); // real pixels, no scale: sizes stay whole numbers
     return img && !img.isEmpty() ? img : null;
   } catch { return null; }
 }
@@ -172,7 +183,8 @@ async function grabViaDebugger(v, rect) {
     // the debugger's rectangle is measured from the top of the document, not of the view
     const at = (await run(v, "({ x: window.scrollX, y: window.scrollY })")) || { x: 0, y: 0 };
     const res = await Promise.race([
-      dbg.sendCommand("Page.captureScreenshot", { format: "png", clip: { x: rect.x + at.x, y: rect.y + at.y, width: rect.width, height: rect.height, scale: 1 } }),
+      // ...and in the view's pixels: the page's own, times the zoom
+      dbg.sendCommand("Page.captureScreenshot", { format: "png", clip: { ...toView({ x: rect.x + at.x, y: rect.y + at.y, width: rect.width, height: rect.height }, zoomOf(v)), scale: 1 } }),
       wait(8000).then(() => null),
     ]);
     if (!res?.data) return null;
@@ -189,24 +201,46 @@ async function grab(v, rect) {
     const img = way === "paint" ? await grabViaPaint(v, rect) : await grabViaDebugger(v, rect);
     if (img) return img;
   }
-  const img = await v.webContents.capturePage(rect || undefined);
+  const img = await v.webContents.capturePage(rect ? toView(rect, zoomOf(v)) : undefined);
   return img && !img.isEmpty() ? img : null;
 }
 // Raw pixels of an image plus its real pixel size (the capture can be at 2x).
 function pixels(img) {
   const size = img.getSize();
   const data = img.toBitmap();
-  const ratio = Math.sqrt(data.length / 4 / Math.max(1, size.width * size.height)) || 1;
-  const w = Math.round(size.width * ratio), h = Math.round(data.length / 4 / Math.max(1, w));
-  return { data, w, h, ratio };
+  const n = data.length / 4;
+  const ratio = Math.sqrt(n / Math.max(1, size.width * size.height)) || 1;
+  // The real width is the whole number nearest size × ratio that divides the pixel count: at a
+  // fractional screen scale (125%) or page zoom the rounded sizes can be a pixel off, and a
+  // width a pixel off shears the whole picture.
+  const guess = Math.max(1, Math.round(size.width * ratio));
+  let w = guess;
+  for (let d = 0; d <= 3; d++) {
+    const c = [guess + d, guess - d].find((x) => x > 0 && n % x === 0 && Math.abs(n / x - size.height * ratio) <= 3);
+    if (c) { w = c; break; }
+  }
+  return { data, w, h: Math.round(n / w), ratio };
 }
 // Stack pixel slices of one width into a single PNG.
 function stack(slices) {
-  const w = slices[0].w;
-  const rows = slices.filter((s) => s.w === w && s.h > 0);
+  const live = slices.filter((s) => s.w > 0 && s.h > 0);
+  if (!live.length) return null;
+  // One width for the whole picture: the one most of its rows have. A slice a few pixels
+  // wider or narrower (each capture rounds its own edges) is cut or padded to it; before,
+  // it was left out, and a list could come out as its title strip alone.
+  const rowsAt = new Map();
+  for (const s of live) rowsAt.set(s.w, (rowsAt.get(s.w) || 0) + s.h);
+  const w = [...rowsAt].sort((a, b) => b[1] - a[1])[0][0];
+  const rows = live.filter((s) => Math.abs(s.w - w) <= 16);
+  const fit = (s) => {
+    if (s.w === w) return s.data.subarray(0, s.w * s.h * 4);
+    const out = Buffer.alloc(w * s.h * 4, 255);
+    const n = Math.min(w, s.w) * 4;
+    for (let r = 0; r < s.h; r++) s.data.copy(out, r * w * 4, r * s.w * 4, r * s.w * 4 + n);
+    return out;
+  };
   const h = rows.reduce((n, s) => n + s.h, 0);
-  const out = Buffer.concat(rows.map((s) => s.data.subarray(0, s.w * s.h * 4)));
-  return nativeImage.createFromBitmap(out, { width: w, height: h }).toPNG();
+  return nativeImage.createFromBitmap(Buffer.concat(rows.map(fit)), { width: w, height: h }).toPNG();
 }
 const cropRows = (p, from, to) => ({ data: p.data.subarray(from * p.w * 4, to * p.w * 4), w: p.w, h: to - from });
 
@@ -223,7 +257,8 @@ async function captureTall(v, kind, g) {
     dbg.attach("1.3");
     attached = true;
     await Promise.race([
-      dbg.sendCommand("Emulation.setDeviceMetricsOverride", { width: g.vw, height, deviceScaleFactor: 0, mobile: false }),
+      // the override is in the view's pixels: the page's own, times the zoom
+      dbg.sendCommand("Emulation.setDeviceMetricsOverride", { width: Math.round(g.vw * zoomOf(v)), height: Math.round(height * zoomOf(v)), deviceScaleFactor: 0, mobile: false }),
       wait(4000).then(() => { throw new Error("no answer"); }),
     ]);
     let g2 = null;
@@ -269,7 +304,8 @@ async function captureStitched(v, kind, g) {
     if (!img) break;
     const p = pixels(img);
     // the last screenful can't scroll a whole step: drop the rows already captured
-    const overlap = Math.max(0, Math.min(p.h - 1, Math.round((y - at) * p.ratio)));
+    // (picture pixels per page pixel: the screen's scale and the page's zoom, both in p.w / area.width)
+    const overlap = Math.max(0, Math.min(p.h - 1, Math.round((y - at) * p.w / area.width)));
     slices.push(overlap ? cropRows(p, overlap, p.h) : p);
     if (at + step >= s.scrollH - 1) break;
   }
