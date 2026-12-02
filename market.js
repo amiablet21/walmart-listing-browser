@@ -345,6 +345,11 @@ function rowFactsNow(i) {
 // (%) above you (a blank rule is skipped). The suggestion sits `under` ($ or %)
 // below that seller, optionally rounded down to .99 and capped at maxRaise.
 // All of it is set in the Raise rules dialog.
+// Room to raise is switched off (asked for on 2026-12-02: "I don't want the raise rules in
+// here anymore"): no "room" tag on a row, no Room to raise filter, no raise box on a listing,
+// no Raise rules tool, no raise part in the end-of-scan note. How far the next seller is above
+// you still shows in the Gap column: that is a plain fact, not a rule. Set to true to bring it back.
+const RAISE_ON = false;
 const RAISE_DEFAULTS = { minGap: 2, minGapPct: 2, under: 0.01, underUnit: "$", round99: false, maxRaise: null };
 let raiseRules = { ...RAISE_DEFAULTS };
 try { raiseRules = { ...RAISE_DEFAULTS, ...(JSON.parse(localStorage.getItem("raiseRules") || "{}") || {}) }; } catch { /* defaults */ }
@@ -393,7 +398,7 @@ function rowMatches(i) {
   if (mFilter === "won" && !f.mine) return false;
   if (mFilter === "wf" && f.wf?.status !== "enrolled") return false;
   if (mFilter === "oos" && !f.it.buyBox?.oos) return false;
-  if (mFilter === "raise" && !raiseFor(f)?.ok) return false;
+  if (mFilter === "raise" && !(RAISE_ON && raiseFor(f)?.ok)) return false;
   if (mFilter === "amz" && !f.cheaper) return false;
   if (mFilter === "noamz" && f.linked) return false;
   if (mFilter === "missed" && !f.missed) return false;
@@ -470,10 +475,10 @@ function renderMarketNow() {
     const dot = f.lost ? "r" : f.bb && f.mine ? "g" : box?.robot || box?.failed ? "a" : "x";
     const reading = mScan.running && mScan.current && mScan.currentId === idOf(f.it) && (mScan.step === "walmart" || mScan.step === "amazon");
     const held = reading ? `<span class="m-reading"><span class="m-spin"></span>Reading…</span>`
-      : f.bb ? (f.mine ? "You" : esc(f.bb.seller || "not read")) + (f.oos ? ` <i>out of stock</i>` : "")
+      : f.bb ? (f.mine ? esc(myStore || "You") : esc(f.bb.seller || "not read")) + (f.oos ? ` <i>out of stock</i>` : "")
       : box?.oos ? "Out of stock" : box?.robot ? "Robot check" : box?.noBuyBox ? "No buy box" : box?.failed ? "Couldn't read" : "Not scanned";
     const tags = (f.wf?.status === "enrolled" ? `<span class="wb-tag" title="A Walmart-funded incentive is in effect">funded</span>` : "")
-      + (x.r?.ok ? `<span class="wb-tag up" title="Next seller ${esc(x.r.nextSeller)} is at ${fmt(x.r.next)} — suggested ${fmt(x.r.target)}">↑ room</span>` : "");
+      + (RAISE_ON && x.r?.ok ? `<span class="wb-tag up" title="Next seller ${esc(x.r.nextSeller)} is at ${fmt(x.r.next)} — suggested ${fmt(x.r.target)}">↑ room</span>` : "");
     const gapHtml = x.gap == null ? `<span class="gp x"><i class="t"></i>—</span>`
       : `<span class="gp ${x.kind}" title="${x.kind === "r" ? "Your price with shipping, above the buy box seller's" : "The next seller is this far above you"}"><i class="t"><i style="width:${Math.max(6, Math.round((Math.abs(x.gap) / widest) * 100))}%"></i></i>${Math.abs(x.gap) < 0.005 ? "" : x.gap > 0 ? "+" : "−"}${money(Math.abs(x.gap))}</span>`;
     const pf = profitFacts(i);
@@ -509,7 +514,10 @@ function renderMarketNow() {
   $("mMissedBtn").classList.toggle("has-missed", missedRows.length > 0);
   $("mMissedBtn").querySelector(".n").textContent = missedRows.length ? ` · ${missedRows.length}` : "";
   $("mRetryBtn").classList.toggle("hidden", !(mFilter === "missed" && missedRows.length && !mScan.running));
-  const raiseN = raiseRows().length;
+  const raiseN = RAISE_ON ? raiseRows().length : 0;
+  $("mRaiseBtn").classList.toggle("hidden", !RAISE_ON);
+  $("mRaiseRulesBtn").classList.toggle("hidden", !RAISE_ON);
+  if (!RAISE_ON && mFilter === "raise") mFilter = "all";
   $("mRaiseBtn").classList.toggle("active", mFilter === "raise");
   $("mRaiseBtn").classList.toggle("has-raise", raiseN > 0);
   $("mRaiseBtn").querySelector(".n").textContent = String(raiseN);
@@ -624,7 +632,7 @@ function renderPanel() {
   // you hold the buy box: is there room to raise toward the next seller?
   const rz = raiseFor(f);
   const pct = (n) => `${Math.round(n * 10) / 10}%`;
-  const raiseHtml = !rz ? ""
+  const raiseHtml = !rz || !RAISE_ON ? ""
     : rz.only ? `<div class="m-raise quiet">You're the only seller on this listing, so there's no one to price against.</div>`
     : rz.ok ? `<div class="m-raise">
         <div class="m-raise-head"><b>Room to raise</b><button class="linkish" id="mRaiseRules" type="button">Raise rules</button></div>
@@ -697,7 +705,8 @@ function renderPanel() {
   const wfLine = !wfx ? "" : wfx.status === "enrolled"
     ? `<div class="m-wf-line"><span class="m-pill wf">Walmart-funded</span>${wfAfter(wfx) ? `Customer pays <b>${fmt(wfAfter(wfx))}</b>${wfx.price > 0 ? ` instead of ${fmt(wfx.price)}` : ""}.` : "An incentive is in effect on this item."}${wfx.start ? ` Since ${shortDate(wfx.start)}.` : ""}${wfx.end ? ` Until ${shortDate(wfx.end)}.` : ""}</div>`
     : `<div class="m-wf-line"><span class="m-pill wf dim">Eligible</span>This item can get a Walmart-funded incentive; none is in effect.</div>`;
-  const verdictHtml = `<div class="m-verdict ${verdict.kind}"><b>${verdict.head}</b><span>${verdict.sub}</span></div>${wfLine}`;
+  // (the big "Losing the buy box" card is gone: the badge beside the SKU and the seller grid say the same)
+  const verdictHtml = wfLine;
   const lw = lwOf(it);
   const sibs = lw ? groupMembers(i).filter((j) => j !== i) : [];
   const groupLine = lw
@@ -978,8 +987,14 @@ let termView = true; // (kept for the code that asks; it is always the terminal 
 const VIEW_LABEL = { term: "Light view", termdark: "Dark view" };
 const viewOrder = () => ["term", "termdark"];
 const viewNext = () => { const o = viewOrder(); return o[(o.indexOf(viewName) + 1) % o.length]; };
+const TAB_NAME = { sheet: "Price list", market: "Market", comp: "Competitors" };
 function applyView() {
   document.body.classList.add("term", "wb");
+  // the window's frame: the top strip where the app draws it, and its colours follow the view
+  document.body.classList.toggle("own-frame", !!window.api.ownFrame);
+  document.body.classList.toggle("mac", window.api.platform === "darwin");
+  $("wbTopTitle").textContent = `Walmart Listing Browser — ${TAB_NAME[appTab] || "Price list"}`;
+  window.api.setFrame?.(viewName === "termdark");
   $("wbViewBtn").textContent = VIEW_LABEL[viewNext()];
   document.body.classList.toggle("dark", viewName === "termdark");
   $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = VIEW_LABEL[viewNext()];
@@ -993,6 +1008,8 @@ function toggleView() {
 }
 $("mViewBtn").addEventListener("click", toggleView);
 $("wbViewBtn").addEventListener("click", toggleView);
+// a change of zoom changes the strip's height: the window's buttons are told to follow
+{ let t = null; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => window.api.setFrame?.(viewName === "termdark"), 150); }); }
 $("railSet").addEventListener("click", () => $("mBbxBtn").click());
 $("sViewBtn").addEventListener("click", toggleView);
 // The header's Menu: export, import, scan settings and the view switch.
@@ -1934,8 +1951,10 @@ function showSummary() {
   const unread = all.filter((f) => !f.known).length;
   $("mSumBox").textContent = `You hold the buy box on ${won} of ${all.length} listing${all.length === 1 ? "" : "s"}${lost ? `, and lost it on ${lost}` : ""}${unread ? ` · ${unread} couldn't be told` : ""}.`;
 
-  // Walmart: you hold the buy box with the next seller far above
-  const raise = raiseRows();
+  // Walmart: you hold the buy box with the next seller far above (left out while room to raise is switched off)
+  $("mSumRaise").classList.toggle("hidden", !RAISE_ON);
+  $("mRaiseRulesSum").classList.toggle("hidden", !RAISE_ON);
+  const raise = RAISE_ON ? raiseRows() : [];
   const rbox = $("mRaiseRows");
   $("mRaiseText").textContent = raise.length
     ? `On ${raise.length} listing${raise.length === 1 ? "" : "s"} you hold the buy box and the next seller is well above you. Tick the ones to export.`
