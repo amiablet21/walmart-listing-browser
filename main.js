@@ -556,6 +556,14 @@ function hookLeanLoading() {
   });
 }
 
+// A view that is never shown is given a size all the same, so the page in it lays out
+// normally. It shares the zoom of the pane the user looks at (Chromium keeps one zoom per
+// site, not per view), so the size follows the zoom: the page then always has 1024 × 768 of
+// its own pixels, and Walmart lays a listing out the same way whatever the user's zoom.
+function sizeHidden(v) {
+  try { v.setBounds({ x: 0, y: 0, width: Math.round(1024 * paneZoom), height: Math.round(768 * paneZoom) }); } catch { /* view gone */ }
+}
+
 function makePane(mode) {
   hookLeanLoading();
   // The hidden worker renders offscreen: a plain hidden view counts as a
@@ -575,6 +583,7 @@ function makePane(mode) {
   v.webContents.setUserAgent(CHROME_UA);
   v.webContents.on("dom-ready", () => {
     try { v.webContents.setZoomFactor(paneZoom); } catch { /* view gone */ }
+    if (background) sizeHidden(v);
   });
   // Ctrl+scroll (or trackpad pinch) over the pane zooms it, like a browser.
   v.webContents.on("zoom-changed", (_e, dir) => {
@@ -627,7 +636,7 @@ function makePane(mode) {
   win.contentView.addChildView(v);
   if (mode === "worker" || mode === "amazon") {
     workerContentsIds.add(v.webContents.id);
-    v.setBounds({ x: 0, y: 0, width: 1024, height: 768 }); // real size: the page lays out and hydrates normally
+    sizeHidden(v); // real size: the page lays out and hydrates normally
     v.setVisible(false);
   }
   return v;
@@ -1945,6 +1954,7 @@ function paneZoomBy(dir) {
   for (const v of Object.values(panes)) {
     try { v?.webContents.setZoomFactor(paneZoom); } catch { /* view gone */ }
   }
+  if (panes.worker) sizeHidden(panes.worker);
   saveUi({ paneZoom });
   return paneZoom;
 }
