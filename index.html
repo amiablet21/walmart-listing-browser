@@ -143,20 +143,19 @@
     <div class="modal confirm-modal import-card">
       <h2>Import your spreadsheet</h2>
       <ol class="import-steps">
-        <li>In Google Sheets: <b>File → Download → Microsoft Excel (.xlsx)</b><br />
-            <span class="hint">Comma-separated values (.csv) works too.</span></li>
-        <li>Columns must be in this order:<br />
-            <code>A&nbsp;SKU</code> <code>B&nbsp;Item&nbsp;ID</code> <code>C&nbsp;Before&nbsp;Price</code> <code>D&nbsp;During&nbsp;Incentive</code><br />
-            <span class="hint">Only SKU is required — Item ID and prices can be blank (prices start at 0.00).
-            A header row is fine — it's skipped. Extra columns ($ Change, % Change, …) are ignored; those recompute here.
-            Not sure about the layout? <a href="#" id="importTemplate">Download a blank template</a>.</span></li>
-        <li>Optional commission columns:<br />
-            <code>Regular&nbsp;Commission</code> <code>During&nbsp;Incentive&nbsp;Commission</code><br />
-            <span class="hint">Found by their header names, so they can sit in any column. Rows without them
-            default to 6% / 2%. These fill the commission columns in the exported sheet.</span></li>
-        <li>Pick the downloaded file, then choose <b>Add to bottom</b> (rows already in the table are skipped) or <b>Replace table</b>.</li>
+        <li><b>Download your sheet</b>
+            <span class="hint">In Google Sheets: File → Download → Microsoft Excel (.xlsx). A .csv works too.</span></li>
+        <li><b>Columns in this order</b>
+            <span class="codes"><code>A&nbsp;SKU</code><code>B&nbsp;Item&nbsp;ID</code><code>C&nbsp;Before&nbsp;Price</code><code>D&nbsp;During&nbsp;Incentive</code></span>
+            <span class="hint">Only SKU is needed. A header row is fine, and extra columns are skipped.
+            <a href="#" id="importTemplate">Download a blank template</a></span></li>
+        <li><b>Commission columns, if you have them</b>
+            <span class="codes"><code>Regular&nbsp;Commission</code><code>During&nbsp;Incentive&nbsp;Commission</code></span>
+            <span class="hint">Found by their header names, in any column. Rows without them get 6% / 2%.</span></li>
+        <li><b>Choose the file</b>
+            <span class="hint">Then pick Add to bottom (rows already in the table are skipped) or Replace table.</span></li>
       </ol>
-      <p class="hint">Tip: you can also copy rows in Google Sheets and paste them straight into the table with Ctrl+V — no file needed.</p>
+      <p class="hint tip">Or copy rows in Google Sheets and paste them into the table with Ctrl+V.</p>
       <div class="confirm-actions">
         <button id="importCancel">Cancel</button>
         <button id="importChoose" class="primary">Choose file…</button>
@@ -179,21 +178,24 @@
   <!-- export format choice -->
   <div id="exportModal" class="modal-overlay hidden">
     <div class="modal confirm-modal">
-      <h2>Export spreadsheet</h2>
-      <p class="hint">
-        <b>Regular sheet</b> exports every column with live formulas.<br />
-        <b>Repricer</b> exports Walmart's Repricer Bulk Upload file with every SKU
-        set to the <b>IMRAN BUY BOX</b> strategy — Maximum Seller Allowed Price is
-        the During Incentive price, and Minimum is $10 below it.<br />
-        <b>Account Manager</b> fills the "Item &amp; Partner Level Comm Break" template
-        your Account Manager sends — Item ID, partner ID, commission rates, prices and
-        incentive dates in their exact layout, ready to email.
-      </p>
+      <h2>Export</h2>
+      <p class="hint">Pick the file you need.</p>
+      <div class="pick-list">
+        <button id="exportRegular" class="pick" type="button">
+          <span class="pick-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></span>
+          <span class="pick-t"><b>Regular sheet</b><small>Every column, with live formulas.</small></span><span class="pick-go" aria-hidden="true">›</span>
+        </button>
+        <button id="exportRepricer" class="pick" type="button">
+          <span class="pick-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11M4 7l3-3M4 7l3 3"/><path d="M20 17H9M20 17l-3-3M20 17l-3 3"/></svg></span>
+          <span class="pick-t"><b>Repricer</b><small>Walmart's bulk upload, on IMRAN BUY BOX. Max is the During price, Min is $10 under it.</small></span><span class="pick-go" aria-hidden="true">›</span>
+        </button>
+        <button id="exportIncentive" class="pick" type="button">
+          <span class="pick-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 8l9 6 9-6"/></svg></span>
+          <span class="pick-t"><b>Account Manager</b><small>Their commission-break template, filled in and ready to email.</small></span><span class="pick-go" aria-hidden="true">›</span>
+        </button>
+      </div>
       <div class="confirm-actions">
         <button id="exportCancel">Cancel</button>
-        <button id="exportRepricer">Repricer</button>
-        <button id="exportIncentive">Account Manager</button>
-        <button id="exportRegular" class="primary">Regular sheet</button>
       </div>
     </div>
   </div>
