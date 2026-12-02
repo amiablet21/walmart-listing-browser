@@ -2,10 +2,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("api", {
-  // the window's frame: whether the page draws the top strip itself, and telling main the view is light or dark
-  ownFrame: process.argv.includes("--wlb-own-frame"),
-  platform: process.platform,
-  setFrame: (dark) => ipcRenderer.send("ui:frame", !!dark),
   listItems: () => ipcRenderer.invoke("items:list"),
   saveItems: (items) => ipcRenderer.invoke("items:save", items),
   showListing: (itemId, bounds, opts) => ipcRenderer.invoke("listing:show", { itemId, bounds, ...opts }),
