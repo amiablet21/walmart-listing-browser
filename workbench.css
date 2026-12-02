@@ -29,6 +29,17 @@ body.wb.dark {
   --wb-under: #3A3E49;
 }
 
+/* ---- the top strip ---------------------------------------------------------------------------
+   Where the app draws the window's frame itself (body.own-frame: Windows and macOS, see
+   main.js), this strip stands in for the title bar: it is what the window is dragged by, and
+   the system's window buttons sit over its right end (Windows) or its left end (macOS). */
+body.wb #wbTop { display: none; }
+body.wb.own-frame { --wb-top: 32px; padding-top: var(--wb-top); }
+body.wb.own-frame #wbTop { all: revert; box-sizing: border-box; position: fixed; top: 0; left: 0; right: 0; z-index: 6; height: var(--wb-top); display: flex; align-items: center; justify-content: center; padding: 0 150px; background: var(--wb-rail); border-bottom: 1px solid var(--wb-line); color: var(--wb-mut); font: 12.5px/1 "Geist", "Inter", "Segoe UI", system-ui, sans-serif; white-space: nowrap; overflow: hidden; user-select: none; -webkit-app-region: drag; }
+body.wb.own-frame #wbTop span { all: revert; overflow: hidden; text-overflow: ellipsis; }
+/* the columns end at the strip, not at the top of the window */
+body.wb.own-frame #rail, body.wb.own-frame #side#side#side, body.wb.own-frame #detail#detail#detail, body.wb.own-frame.market-mode #market#market#market { height: auto; }
+
 /* ---- the rail: the three tabs, on every screen, each with its picture and its name --------
    --wb-rail-w is its width: the status bar starts where it ends. In a small window it folds
    down to the pictures alone. */

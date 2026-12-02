@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="workbench.css" />
 </head>
 <body class="term wb">
+  <!-- the top strip: stands in for the window's title bar where the app draws its own (Windows, macOS) -->
+  <div id="wbTop"><span id="wbTopTitle">Walmart Listing Browser</span></div>
   <!-- the rail: the app's three tabs, on every screen -->
   <nav id="rail" class="app-tabs" aria-label="Sections">
     <button class="app-tab" role="tab" data-tab="sheet" title="Incentive price list"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg><span>Price list</span></button>

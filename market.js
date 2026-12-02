@@ -978,8 +978,14 @@ let termView = true; // (kept for the code that asks; it is always the terminal 
 const VIEW_LABEL = { term: "Light view", termdark: "Dark view" };
 const viewOrder = () => ["term", "termdark"];
 const viewNext = () => { const o = viewOrder(); return o[(o.indexOf(viewName) + 1) % o.length]; };
+const TAB_NAME = { sheet: "Price list", market: "Market", comp: "Competitors" };
 function applyView() {
   document.body.classList.add("term", "wb");
+  // the window's frame: the top strip where the app draws it, and its colours follow the view
+  document.body.classList.toggle("own-frame", !!window.api.ownFrame);
+  document.body.classList.toggle("mac", window.api.platform === "darwin");
+  $("wbTopTitle").textContent = `Walmart Listing Browser — ${TAB_NAME[appTab] || "Price list"}`;
+  window.api.setFrame?.(viewName === "termdark");
   $("wbViewBtn").textContent = VIEW_LABEL[viewNext()];
   document.body.classList.toggle("dark", viewName === "termdark");
   $("mViewBtn").textContent = $("sViewBtn").textContent = $("cViewBtn").textContent = VIEW_LABEL[viewNext()];
@@ -993,6 +999,8 @@ function toggleView() {
 }
 $("mViewBtn").addEventListener("click", toggleView);
 $("wbViewBtn").addEventListener("click", toggleView);
+// a change of zoom changes the strip's height: the window's buttons are told to follow
+{ let t = null; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => window.api.setFrame?.(viewName === "termdark"), 150); }); }
 $("railSet").addEventListener("click", () => $("mBbxBtn").click());
 $("sViewBtn").addEventListener("click", toggleView);
 // The header's Menu: export, import, scan settings and the view switch.

@@ -1,7 +1,7 @@
 // Walmart Listing Browser — Electron main process.
 // Keeps a local list of { sku, itemId } rows and loads the live walmart.com
 // listing for the selected row into a docked browser pane on the right.
-const { nativeImage, app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, Menu, clipboard, session, safeStorage } = require("electron");
+const { nativeImage, app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, Menu, clipboard, session, safeStorage, nativeTheme } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { buildRepricerBuffer, DEFAULT_STRATEGY } = require("./repricer");
@@ -463,6 +463,31 @@ function attachContextMenu(contents) {
 
 let win = null;
 
+// ---- the window's frame ----------------------------------------------------------------------
+// On Windows and macOS the window has no title bar of its own: the white bar the system draws
+// clashed with the app (most of all in the dark view). The page draws a slim strip in its
+// place (#wbTop: it is what the window is dragged by) and the system's window buttons sit over
+// it — on Windows in the strip's own colours, on macOS as the three lights at its left.
+// WLB_NATIVE_FRAME=1 brings the system's bar back; WLB_OWN_FRAME=1 tries this on Linux too.
+const OWN_FRAME = process.env.WLB_NATIVE_FRAME !== "1" && (process.platform === "win32" || process.platform === "darwin" || process.env.WLB_OWN_FRAME === "1");
+const FRAME_H = 32; // the strip's height at 100% zoom, as in workbench.css (--wb-top)
+const FRAME_COLORS = { light: { color: "#E4E7EE", symbolColor: "#1A1E2A" }, dark: { color: "#111317", symbolColor: "#A3A9B8" } };
+let frameDark = false;
+// Called when the view turns light or dark, and when the window's zoom may have changed: the
+// strip is drawn by the page, so it grows and shrinks with the zoom, and the buttons follow.
+function applyFrame() {
+  if (!win || win.isDestroyed()) return;
+  try { nativeTheme.themeSource = frameDark ? "dark" : "light"; } catch { /* keep the system's */ }
+  if (!OWN_FRAME) return;
+  let z = 1;
+  try { z = win.webContents.getZoomFactor() || 1; } catch { /* window gone */ }
+  const h = Math.max(20, Math.round(FRAME_H * z));
+  try {
+    if (process.platform === "darwin") win.setWindowButtonPosition({ x: 12, y: Math.max(3, Math.round((h - 14) / 2)) });
+    else win.setTitleBarOverlay({ ...FRAME_COLORS[frameDark ? "dark" : "light"], height: h });
+  } catch { /* not on this system */ }
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1520,
@@ -472,10 +497,13 @@ function createWindow() {
     backgroundColor: "#FAF9F5",
     icon: path.join(__dirname, "build", "icon.ico"),
     autoHideMenuBar: true,
+    ...(OWN_FRAME ? { titleBarStyle: "hidden", titleBarOverlay: { ...FRAME_COLORS.light, height: FRAME_H } } : {}),
+    ...(OWN_FRAME && process.platform === "darwin" ? { trafficLightPosition: { x: 12, y: 9 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      additionalArguments: OWN_FRAME ? ["--wlb-own-frame"] : [],
     },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -2164,6 +2192,7 @@ app.whenReady().then(() => {
   ipcMain.handle("api:openKeys", () => shell.openExternal("https://developer.walmart.com/account/generate-key"));
   ipcMain.handle("api:openDocs", () => shell.openExternal("https://developer.walmart.com/us-marketplace/reference/pricinginsights"));
   ipcMain.handle("listing:zoom", (_e, dir) => paneZoomBy(dir));
+  ipcMain.on("ui:frame", (_e, dark) => { frameDark = !!dark; applyFrame(); });
   ipcMain.handle("listing:openExternal", (_e, itemId) =>
     shell.openExternal(`https://www.walmart.com/ip/${encodeURIComponent(itemId)}`));
   ipcMain.handle("clip:read", () => clipboard.readText());
