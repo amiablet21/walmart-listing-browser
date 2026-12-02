@@ -2119,8 +2119,18 @@ $("exportBtn").addEventListener("click", () => {
   if (!items.length) { alert("Nothing to export."); return; }
   window.api.hideListing();
   $("exportModal").classList.remove("hidden");
+  $("exportRegular").focus(); // arrow keys and Enter work straight away
 });
 $("exportCancel").addEventListener("click", closeExportModal);
+$("exportModal").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeExportModal(); return; }
+  // up and down move between the choices
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const picks = [...$("exportModal").querySelectorAll("button.pick")];
+  const at = picks.indexOf(document.activeElement);
+  e.preventDefault();
+  picks[(at + (e.key === "ArrowDown" ? 1 : picks.length - 1)) % picks.length].focus();
+});
 $("exportModal").addEventListener("click", (e) => {
   if (e.target.id === "exportModal") closeExportModal();
 });
