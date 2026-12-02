@@ -1755,14 +1755,14 @@ function editActive(initial) {
 }
 
 // ---- updates ---------------------------------------------------------------
-// main.js does the checking; the version tag in the header opens a small
-// popover with the result (it floats over the page, so nothing shifts).
+// main.js does the checking; the version tag (bottom right, in the status bar) opens a
+// small popover with the result (it floats over the page, so nothing shifts). The tag itself
+// says when there is an update: "Update to v1.2.3", then "Updating… 40%", "Restart to update".
 // Windows downloads and installs in-app. macOS downloads the .zip build and
 // swaps the app bundle itself on restart; if that isn't possible the .dmg
 // link is offered instead.
 const IS_MAC = navigator.platform.toLowerCase().includes("mac");
 const versionTags = () => [...document.querySelectorAll("button.version")];
-window.api.appVersion().then((v) => versionTags().forEach((b) => { b.textContent = "v" + v; }));
 let popAnchor = null;
 let lastUpdateState = null;
 
@@ -1771,20 +1771,49 @@ function placeUpdatePop() {
   const anchor = popAnchor && popAnchor.offsetParent ? popAnchor : versionTags().find((b) => b.offsetParent);
   if (!anchor) return;
   const r = anchor.getBoundingClientRect();
+  const h = pop.offsetHeight;
   pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + "px";
-  pop.style.top = r.bottom + 8 + "px";
+  // under the tag where there is room, above it where the tag sits at the bottom of the window
+  // (the status bar: v0.15.0–0.15.3 opened the box under it, off the window, where nobody saw it)
+  pop.style.top = (r.bottom + 8 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 8) : r.bottom + 8) + "px";
 }
-function showUpdatePop() { $("updatePop").classList.remove("hidden"); placeUpdatePop(); }
-function hideUpdate() { $("updatePop").classList.add("hidden"); }
+// A Walmart page on show in the right pane is a native layer: it paints over anything this
+// page draws, the update box included. It is taken down while the box is open.
+const nativePaneUp = () => { try { return appTab === "sheet" && !paneClosed && paneMode !== "market"; } catch { return false; } };
+let popHidPane = false;
+function showUpdatePop() {
+  if ($("updatePop").classList.contains("hidden") && nativePaneUp()) { window.api.hideListing(); popHidPane = true; }
+  $("updatePop").classList.remove("hidden");
+  placeUpdatePop();
+}
+function hideUpdate() {
+  $("updatePop").classList.add("hidden");
+  if (!popHidPane) return;
+  popHidPane = false;
+  if (!document.querySelector(".modal-overlay:not(.hidden)")) dockListing(); // a pop-up still open keeps the pane down itself
+}
+// What the version tag says: the version, or the step the update is at.
+let appVer = "";
+function labelVersion(st) {
+  const text = st?.state === "available" ? `${st.canSelfUpdate === false ? "Get" : "Update to"} v${st.version}`
+    : st?.state === "downloading" ? `Updating… ${st.percent ?? 0}%`
+    : st?.state === "ready" ? "Restart to update"
+    : `v${st?.current || appVer || "—"}`;
+  versionTags().forEach((b) => { b.textContent = text; });
+}
 
 function showUpdate(st) {
   lastUpdateState = st;
   const msg = $("updateMsg"), act = $("updateAct"), later = $("updateLater");
+  // Found in the background while a Walmart page is on show: the tag says it, and the page
+  // is left alone. The box opens when the tag is clicked.
+  const quiet = !st.manual && $("updatePop").classList.contains("hidden") && nativePaneUp();
   const show = (text, action = "", closable = true) => {
     msg.textContent = text; act.textContent = action; later.style.display = closable ? "" : "none";
-    showUpdatePop();
+    if (!quiet) showUpdatePop();
   };
   versionTags().forEach((b) => b.classList.toggle("has-update", ["available", "downloading", "ready"].includes(st.state)));
+  labelVersion(st);
   switch (st.state) {
     case "checking": if (st.manual) show("Checking for updates…", "", false); return;
     case "available":
@@ -1813,11 +1842,14 @@ versionTags().forEach((b) => b.addEventListener("click", (e) => {
   e.stopPropagation();
   popAnchor = b;
   if (!$("updatePop").classList.contains("hidden")) { hideUpdate(); return; }
+  // an update already found, downloading or ready: show that, rather than starting the check again
+  if (lastUpdateState && ["available", "downloading", "ready"].includes(lastUpdateState.state)) { showUpdate({ ...lastUpdateState, manual: true }); return; }
   window.api.checkForUpdates(true);
 }));
 window.addEventListener("mousedown", (e) => { if (!$("updatePop").contains(e.target) && !e.target.closest("button.version")) hideUpdate(); });
 window.addEventListener("resize", () => { if (!$("updatePop").classList.contains("hidden")) placeUpdatePop(); });
 window.api.onUpdateState(showUpdate);
+window.api.appVersion().then((v) => { appVer = v; if (!lastUpdateState || !["available", "downloading", "ready"].includes(lastUpdateState.state)) labelVersion(null); });
 
 // ---- find (Ctrl+F) ---------------------------------------------------------
 // what a cell "contains" for search: its displayed text plus any formula

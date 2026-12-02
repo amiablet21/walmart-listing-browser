@@ -411,7 +411,20 @@ body.wb:not(.market-mode) #wbBar .k-pl, body.wb.market-mode:not(.comp-mode) #wbB
 body.wb #wbBar button { border: 0; background: none; padding: 0; color: #fff; font: inherit; cursor: pointer; }
 body.wb #wbBar button:hover { text-decoration: underline; }
 body.wb #wbBar button.version { font-family: var(--wb-mono); opacity: .85; }
-body.wb #wbBar button.version.has-update { opacity: 1; text-decoration: underline; }
+/* an update is there: the tag turns into a white pill that says so */
+body.wb #wbBar button.version.has-update { opacity: 1; padding: 1px 11px; border-radius: 999px; background: #fff; color: var(--wb-status); font: 600 12px/18px "Geist", "Inter", "Segoe UI", system-ui, sans-serif; text-decoration: none; }
+body.wb #wbBar button.version.has-update:hover { text-decoration: none; filter: brightness(.94); }
+
+/* ---- the update box: opens above the version tag ---- */
+body.wb #updatePop#updatePop, body.wb #updatePop#updatePop * { all: revert; box-sizing: border-box; }
+body.wb #updatePop#updatePop { position: fixed; z-index: 70; width: 300px; padding: 14px 16px; background: var(--wb-mid); color: var(--wb-text); border: 1px solid var(--wb-line); border-radius: 10px; box-shadow: 0 14px 40px rgba(10, 14, 28, .28); font: 13px/1.5 "Geist", "Inter", "Segoe UI", system-ui, sans-serif; }
+body.wb #updatePop#updatePop.hidden { display: none; }
+body.wb #updatePop#updatePop .update-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+body.wb #updatePop#updatePop button { height: 32px; padding: 0 14px; border: 1px solid var(--wb-line); border-radius: 7px; background: var(--wb-card); color: var(--wb-text); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
+body.wb #updatePop#updatePop button:empty { display: none; }
+body.wb #updatePop#updatePop button:hover { border-color: var(--wb-dim); }
+body.wb #updatePop#updatePop button.primary { background: var(--wb-acc); border-color: var(--wb-acc); color: var(--wb-on-acc); font-weight: 600; }
+body.wb.dark #updatePop#updatePop { box-shadow: 0 14px 40px rgba(0, 0, 0, .55); }
 body.wb #wbBar #cStopBtn { border: 1px solid rgba(255, 255, 255, .7); border-radius: 5px; padding: 0 10px; }
 body.wb #wbBar .m-progress { position: absolute; left: 0; right: 0; top: 0; height: 3px; }
 body.wb #wbBar .m-prog-bar { height: 100%; background: #fff; opacity: .85; transition: width .3s; }
