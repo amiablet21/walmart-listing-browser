@@ -1995,6 +1995,8 @@ window.addEventListener("keydown", (e) => {
   if (!inMarket()) return;
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // Esc belongs to the pop-up that is open: it goes on to that pop-up's own handler
+  if (e.key === "Escape" && document.querySelector(".modal-overlay:not(.hidden)")) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     const rows = mOrder;

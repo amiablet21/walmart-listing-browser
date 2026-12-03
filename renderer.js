@@ -2261,6 +2261,7 @@ $("importChoose").addEventListener("click", async () => {
   const res = await window.api.importSheet();
   if (!res || res.canceled) { closeImportModal(); return; }
   if (res.error) { alert("Import failed: " + res.error); closeImportModal(); return; }
+  if (res.costs) { openCostModal(res.costs, res.file); return; } // a cost sheet: it fills in costs, never rows
   const rows = res.rows || [];
   if (!rows.length) {
     alert("No usable rows found. Only SKU (column A) is required.");
@@ -2274,6 +2275,78 @@ $("importChoose").addEventListener("click", async () => {
     `Add them under the current ${items.length} rows (duplicates are skipped), or replace the whole table?`;
   $("importChoiceModal").classList.remove("hidden");
 });
+
+// ---- costs from another app's sheet -------------------------------------------
+// DWS Stock exports its Walmart channel SKUs with a Cost column. Each row here whose SKU is in
+// that sheet (upper and lower case count as the same) takes the sheet's cost. A row the sheet
+// has no cost for keeps the one it has. Nothing changes until Fill is pressed; Ctrl+Z undoes it.
+let costPlan = null;
+function costPlanFor(costs) {
+  const bySku = new Map();
+  for (const c of costs || []) {
+    const k = String(c?.sku ?? "").trim().toUpperCase();
+    if (!k) continue;
+    const had = bySku.get(k);
+    if (!had || (had.cost == null && c.cost != null)) bySku.set(k, c);
+  }
+  const plan = { fresh: [], changed: [], same: 0, blank: 0, absent: 0, inFile: bySku.size };
+  items.forEach((it, i) => {
+    const k = String(it.sku ?? "").trim().toUpperCase();
+    if (!k) return;
+    const c = bySku.get(k);
+    if (!c) { plan.absent++; return; }
+    if (c.cost == null) { plan.blank++; return; }
+    const now = safe(i, "cost");
+    if (!(now > 0)) plan.fresh.push([i, c.cost]);
+    else if (Math.abs(now - c.cost) < 0.005) plan.same++;
+    else plan.changed.push([i, c.cost]);
+  });
+  return plan;
+}
+function openCostModal(costs, file) {
+  const p = (costPlan = costPlanFor(costs));
+  const n = p.fresh.length + p.changed.length;
+  const row = (label, count, cls = "") => `<div class="cost-row ${cls}${count ? "" : " zero"}"><span>${label}</span><b>${count}</b></div>`;
+  $("costFile").textContent = `${String(file || "").split(/[\\/]/).pop()} · ${p.inFile} SKU${p.inFile === 1 ? "" : "s"}`;
+  $("costRows").innerHTML = row("New costs", p.fresh.length, "go") + row("Changed costs", p.changed.length, "go")
+    + row("Same as now", p.same) + row("No cost in the file", p.blank) + row("Not in the file", p.absent);
+  $("costNote").textContent = n ? "Ctrl+Z undoes it." : p.same ? "Your costs already match this file." : "None of your SKUs with a cost are in this file.";
+  $("costOk").textContent = n ? `Fill ${n} cost${n === 1 ? "" : "s"}` : "Nothing to fill";
+  $("costOk").disabled = !n;
+  window.api.hideListing();
+  $("importModal").classList.add("hidden");
+  $("costModal").classList.remove("hidden");
+  (n ? $("costOk") : $("costCancel")).focus();
+}
+function closeCostModal() {
+  costPlan = null;
+  $("costModal").classList.add("hidden");
+  dockListing();
+}
+function fillCosts() {
+  const p = costPlan;
+  if (!p) return;
+  const all = [...p.fresh, ...p.changed];
+  applyMutation(() => { for (const [i, cost] of all) if (items[i]) items[i].cost = cost; });
+  persist();
+  render();
+  closeCostModal();
+  if (typeof actAdd === "function") actAdd({ type: "import", sku: "costs", text: `${all.length} sku${all.length === 1 ? "" : "s"} filled${p.changed.length ? ` · ${p.changed.length} changed` : ""}`, result: "DONE" });
+  if (typeof renderMarket === "function") renderMarket();
+}
+// Tools › Import costs: straight to the file
+async function importCostsFile() {
+  const res = await window.api.importCosts();
+  if (!res || res.canceled) return;
+  if (res.error) { alert("Import failed: " + res.error); return; }
+  openCostModal(res.costs || [], res.file);
+}
+$("costOk").addEventListener("click", fillCosts);
+$("costCancel").addEventListener("click", closeCostModal);
+$("costModal").addEventListener("click", (e) => { if (e.target.id === "costModal") closeCostModal(); });
+$("costModal").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeCostModal(); });
+$("mCostBtn").addEventListener("click", importCostsFile);
+$("plCostBtn").addEventListener("click", importCostsFile);
 
 // ---- keyboard: Sheets-style cell interaction --------------------------------
 // With a cell focused: type to replace, Enter/F2 to edit, Delete to clear,

@@ -79,7 +79,7 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & > .wb-main { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
 
   /* ---- the side column ---- */
-  & .wb-side:is(.wbx, .wbx *) { width: 248px; flex: none; display: flex; flex-direction: column; background: var(--wb-side); border-right: 1px solid var(--wb-line); padding: 14px 10px 12px; overflow-y: auto; }
+  & .wb-side:is(.wbx, .wbx *) { width: 248px; flex: none; display: flex; flex-direction: column; background: var(--wb-side); border-right: 1px solid var(--wb-line); padding: 14px 10px 0; overflow-y: auto; }
   & .wb-h:is(.wbx, .wbx *) { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--wb-dim); margin: 0 10px 8px; }
   & .wb-h.gap:is(.wbx, .wbx *) { margin-top: 18px; }
   & .wb-fl:is(.wbx, .wbx *) { display: flex; flex-direction: column; }
@@ -98,6 +98,9 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & #mScanBtn.scanning:is(.wbx, .wbx *) { background: none; box-shadow: inset 0 0 0 1px var(--wb-red); color: var(--wb-red); }
   & #mScanOverBtn:is(.wbx, .wbx *), & #mRetryBtn:is(.wbx, .wbx *) { margin-top: 6px; background: none; box-shadow: inset 0 0 0 1px var(--wb-line); color: var(--wb-text); font-weight: 400; }
   & .wb-grow:is(.wbx, .wbx *) { flex: 1; min-height: 12px; }
+  /* the scan sits at the foot of the column and stays there while the lists above it scroll
+     (picked from docs/preview/workbench-built/scan-button-options.png) */
+  & .wb-scan:is(.wbx, .wbx *) { position: sticky; bottom: 0; flex: none; display: flex; flex-direction: column; margin: 0 -10px; padding: 12px 10px; background: var(--wb-side); border-top: 1px solid var(--wb-line); }
   & .wb-prog:is(.wbx, .wbx *) { margin: 0 10px; }
   & .wb-prog:is(.wbx, .wbx *) .big { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
   & .wb-prog:is(.wbx, .wbx *) .big b { font-size: 22px; font-weight: 600; }
@@ -303,6 +306,30 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .d-inc:is(.wbx, .wbx *) s { color: var(--wb-dim); font-family: var(--wb-mono); font-size: 12.5px; }
   & .d-inc:is(.wbx, .wbx *) b { font: 600 13px var(--wb-mono); color: var(--wb-text); }
   & .d-inc:is(.wbx, .wbx *) .r { margin-left: auto; font-size: 12.5px; }
+
+  /* Every section of the picked listing in its own box with a name strip, like the seller grid
+     (picked from docs/preview/workbench-built/spacing-options.png). Notes takes the room that is
+     left, so the store line sits just over the buttons. */
+  & #mPanel { padding-top: 14px; }
+  & #mPanel .d-sub { margin-top: 4px; gap: 3px 10px; }
+  & #mPanel .d-links { gap: 14px; }
+  & #mPanel .d-two { flex: 1 0 auto; padding-bottom: 10px; }
+  & #mPanel .m-card { margin-top: 8px; border: 1px solid var(--wb-line); border-radius: 8px !important; background: var(--wb-card); overflow: hidden; }
+  & #mPanel .d-sell { margin-top: 12px; }
+  & #mPanel .m-card > .d-card-head { margin: 0; padding: 5px 12px; background: var(--wb-soft); border-bottom: 1px solid var(--wb-line); }
+  & #mPanel .d-sellers { border: 0; border-radius: 0 !important; }
+  & #mPanel .d-sellers th { background: none; }
+  & #mPanel .d-sell > .m-seller { padding: 8px 12px; }
+  & #mPanel .d-sellers + .m-seller { border-top: 1px solid var(--wb-line); }
+  & #mPanel .d-rp-body, & #mPanel .d-pf-body { padding: 9px 12px 10px; }
+  & #mPanel .d-pf-res { box-sizing: border-box; margin: 0; padding: 7px 12px; min-height: 40px; } /* one height with or without a figure, so nothing moves when a cost is typed */
+  & #mPanel .d-pf-res:has(> .m-muted:only-child) { align-items: center; }
+  & #mPanel .d-inc { padding: 8px 12px; }
+  & #mPanel .m-notes { flex: 1 0 auto; display: flex; flex-direction: column; }
+  & #mPanel .m-notes:focus-within { border-color: var(--wb-acc); }
+  & #mPanel .m-notes textarea { flex: 1 0 auto; height: 44px; min-height: 44px; border: 0; padding: 8px 12px; resize: none; }
+  & #mPanel .m-notes textarea:focus { box-shadow: none; }
+  & #mPanel .m-store { margin-top: 10px; }
 
   /* the three buttons at the foot of the listing: always in reach */
   & .d-actions:is(.wbx, .wbx *) { position: sticky; bottom: 0; display: flex; gap: 10px; margin: auto -18px 0; padding: 12px 18px; background: var(--wb-pane); border-top: 1px solid var(--wb-line); }
@@ -558,6 +585,13 @@ body.wb .modal-overlay:not(#_#_) {
   & .modal button.pick:hover .pick-go { color: var(--wb-acc-text); }
 
   /* Import: numbered steps */
+  & .modal .cost-rows { margin: 14px 0 10px; border: 1px solid var(--wb-line); border-radius: 8px; overflow: hidden; background: var(--wb-card); }
+  & .modal .cost-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 12px; color: var(--wb-mut); }
+  & .modal .cost-row + .cost-row { border-top: 1px solid var(--wb-line); }
+  & .modal .cost-row b { font: 400 13px var(--wb-mono); color: var(--wb-text); }
+  & .modal .cost-row.go { color: var(--wb-text); }
+  & .modal .cost-row.go b { font-weight: 600; color: var(--wb-green); }
+  & .modal .cost-row.zero, & .modal .cost-row.zero b { color: var(--wb-dim); font-weight: 400; }
   & .modal .import-steps { margin: 16px 0 0; padding-left: 20px; }
   & .modal .import-steps li { margin-bottom: 13px; padding-left: 4px; }
   & .modal .import-steps li::marker { color: var(--wb-dim); font-weight: 600; }

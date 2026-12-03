@@ -35,6 +35,7 @@
       </div>
       <div class="wb-h gap">File</div>
       <button id="importBtn" class="wb-tool" title="Import a spreadsheet (.xlsx / .csv)">Import a sheet</button>
+      <button id="plCostBtn" class="wb-tool" title="Fill in costs from DWS Stock's Walmart channel SKUs sheet">Import costs</button>
       <button id="exportBtn" class="wb-tool" title="Export to .xlsx or .csv">Export</button>
       <button id="plIncentive" class="wb-tool" title="Make the incentive price file Walmart asks for">Incentive file</button>
       <button id="saveBtn" class="wb-tool" title="Save now (everything also auto-saves)">Save now</button>
@@ -156,6 +157,7 @@
             <span class="hint">Then pick Add to bottom (rows already in the table are skipped) or Replace table.</span></li>
       </ol>
       <p class="hint tip">Or copy rows in Google Sheets and paste them into the table with Ctrl+V.</p>
+      <p class="hint tip">Costs from DWS Stock: choose its Walmart channel SKUs sheet. It only fills in costs.</p>
       <div class="confirm-actions">
         <button id="importCancel">Cancel</button>
         <button id="importChoose" class="primary">Choose file…</button>
@@ -260,6 +262,20 @@
     </div>
   </div>
 
+  <!-- costs from another app's sheet: what would change, shown before anything does -->
+  <div id="costModal" class="modal-overlay hidden">
+    <div class="modal confirm-modal cost-card" role="dialog" aria-labelledby="costTitle">
+      <h2 id="costTitle">Import costs</h2>
+      <p class="hint" id="costFile"></p>
+      <div class="cost-rows" id="costRows"></div>
+      <p class="hint" id="costNote"></p>
+      <div class="confirm-actions">
+        <button id="costCancel">Cancel</button>
+        <button id="costOk" class="primary">Fill costs</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= MARKET TAB ================= -->
   <!-- Walmart buy box + Amazon buy box per SKU; all scanning happens here.
        Hidden until its tab is picked (body.market-mode). -->
@@ -310,19 +326,23 @@
           <button class="m-chip pf low" data-f="pflow" title="Losing listings that drop under 10% if you match the buy box"><span>Under 10%</span><span class="n"></span></button>
           <button class="m-chip pf" data-f="pfnone" title="Losing listings with no cost typed yet"><span>No cost</span><span class="n"></span></button>
         </div>
-        <div class="wb-h gap" id="wbScanH">Scan</div>
-        <div id="wbScan"></div>
-        <button id="mScanBtn" class="primary" title="Read every listing's sellers with a screenshot"><span>Scan now</span></button>
-        <button id="mScanOverBtn" class="hidden" title="Drop the stopped scan and start a new one from the first listing">Start over</button>
-        <button id="mRetryBtn" class="hidden" title="Read the missed rows again now">Retry missed</button>
-        <span class="wb-grow"></span>
         <div class="wb-h gap">Tools</div>
         <button id="mExportBtn" class="wb-tool" title="Export the rows shown (the filter and search in effect) to .xlsx or .csv"><span id="mExportLabel">Export</span></button>
         <button id="mRpImport" class="wb-tool" title="Import a strategy's download from Seller Center: each item's strategy, minimum and maximum">Import strategy</button>
+        <button id="mCostBtn" class="wb-tool" title="Fill in costs from DWS Stock's Walmart channel SKUs sheet">Import costs</button>
         <button id="mBbxBtn" class="wb-tool" title="How often to scan, screenshots, and the results file for other apps" aria-label="Scan settings"><span>Scan settings</span></button>
         <button id="mRaiseRulesBtn" class="wb-tool" title="When to flag a listing as having room to raise, and what price to suggest" aria-label="Raise rules"><span>Raise rules</span></button>
         <!-- kept for the code that still looks them up; never shown -->
         <span class="hidden"><button id="mLwBtn"><span>Linnworks</span></button><button id="mApiBtn" class="m-api"><span>API</span></button><button id="mMissedBtn">Missed<span class="n"></span></button></span>
+        <span class="wb-grow"></span>
+        <!-- the scan: always at the foot of the column, whatever is scrolled above it -->
+        <div class="wb-scan" id="wbScanBox">
+          <div class="wb-h" id="wbScanH">Scan</div>
+          <div id="wbScan"></div>
+          <button id="mScanBtn" class="primary" title="Read every listing's sellers with a screenshot"><span>Scan now</span></button>
+          <button id="mScanOverBtn" class="hidden" title="Drop the stopped scan and start a new one from the first listing">Start over</button>
+          <button id="mRetryBtn" class="hidden" title="Read the missed rows again now">Retry missed</button>
+        </div>
       </aside>
       <div class="wb-mid wbx">
         <div class="wb-mh">

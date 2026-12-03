@@ -103,13 +103,34 @@ function normalizeRows(rows) {
   return out;
 }
 
-function parseDelimited(text) {
+function delimitedRows(text) {
   const rows = [];
-  for (const line of String(text).replace(/\r/g, "").split("\n")) {
+  for (const line of String(text).replace(/^\uFEFF/, "").replace(/\r/g, "").split("\n")) {
     if (!line.trim()) continue;
     rows.push((line.includes("\t") ? line.split("\t") : splitCsvLine(line)).map((s) => s.trim()));
   }
-  return normalizeRows(rows);
+  return rows;
+}
+
+// A cost sheet (DWS Stock's "channel SKUs" export): found by its header names, in any column.
+// "Channel SKU" is the SKU as Walmart has it. With anySku, a plain "SKU" column will do as well
+// (only when costs were asked for: the app's own price sheet has SKU and Cost columns too).
+// → [{ sku, cost }] (cost null where the sheet has none), or null when it is not a cost sheet.
+function costRows(rows, anySku = false) {
+  const labelsOf = (r) => (r || []).map((c) => String(c ?? "").trim().toLowerCase());
+  const at = rows.findIndex((r) => { const l = labelsOf(r); return l.includes("cost") && (l.includes("channel sku") || (anySku && l.includes("sku"))); });
+  if (at < 0) return null;
+  const labels = labelsOf(rows[at]);
+  const si = labels.includes("channel sku") ? labels.indexOf("channel sku") : labels.indexOf("sku");
+  const ci = labels.indexOf("cost");
+  const out = [];
+  for (const r of rows.slice(at + 1)) {
+    const sku = String(r?.[si] ?? "").trim();
+    if (!sku) continue;
+    const n = parseNumMain(r?.[ci]);
+    out.push({ sku, cost: n > 0 ? Math.round(n * 100) / 100 : null });
+  }
+  return out;
 }
 
 function cellText(cell) {
@@ -124,16 +145,17 @@ function cellText(cell) {
   return String(v);
 }
 
-async function parseXlsx(file) {
+async function xlsxRows(file, cols = 12) {
   const ExcelJS = require("exceljs");
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(file);
   const ws = wb.worksheets[0];
   if (!ws) throw new Error("No worksheet found in the file.");
   const rows = [];
-  ws.eachRow((row) => rows.push([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((c) => cellText(row.getCell(c)))));
-  return normalizeRows(rows);
+  ws.eachRow((row) => rows.push(Array.from({ length: cols }, (_, c) => cellText(row.getCell(c + 1)))));
+  return rows;
 }
+const fileRows = async (file, cols) => (file.toLowerCase().endsWith(".xlsx") ? xlsxRows(file, cols) : delimitedRows(fs.readFileSync(file, "utf8")));
 
 async function importSheet() {
   const res = await dialog.showOpenDialog(win, {
@@ -149,10 +171,33 @@ async function importSheet() {
   if (res.canceled || !res.filePaths[0]) return { canceled: true };
   const file = res.filePaths[0];
   try {
-    const rows = file.toLowerCase().endsWith(".xlsx")
-      ? await parseXlsx(file)
-      : parseDelimited(fs.readFileSync(file, "utf8"));
-    return { rows, file };
+    const raw = await fileRows(file);
+    // a cost sheet picked here fills in costs; it is never read as a price list
+    const costs = costRows(raw);
+    if (costs) return { costs, file };
+    return { rows: normalizeRows(raw), file };
+  } catch (e) {
+    return { error: e.message || String(e) };
+  }
+}
+
+// ---- cost import (.xlsx / .csv) -----------------------------------------------
+// Tools › Import costs: the same kind of file, asked for on its own.
+async function importCosts() {
+  const res = await dialog.showOpenDialog(win, {
+    title: "Import costs",
+    filters: [
+      { name: "Spreadsheets", extensions: ["xlsx", "csv", "tsv", "txt"] },
+      { name: "All files", extensions: ["*"] },
+    ],
+    properties: ["openFile"],
+  });
+  if (res.canceled || !res.filePaths[0]) return { canceled: true };
+  const file = res.filePaths[0];
+  try {
+    const costs = costRows(await fileRows(file, 40), true);
+    if (!costs) return { error: "This file has no Channel SKU column and Cost column. In DWS Stock, export the Walmart channel SKUs with Cost on." };
+    return { costs, file };
   } catch (e) {
     return { error: e.message || String(e) };
   }
@@ -2208,6 +2253,7 @@ app.whenReady().then(() => {
   ipcMain.handle("clip:read", () => clipboard.readText());
   ipcMain.handle("clip:write", (_e, t) => { clipboard.writeText(String(t ?? "")); return true; });
   ipcMain.handle("sheet:import", () => importSheet());
+  ipcMain.handle("sheet:importCosts", () => importCosts());
   ipcMain.handle("sheet:template", () => saveImportTemplate());
   ipcMain.handle("sheet:export", (_e, payload) => exportSheet(payload));
   ipcMain.handle("sheet:exportRepricer", (_e, payload) => exportRepricer(payload));
