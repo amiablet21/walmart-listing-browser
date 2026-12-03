@@ -1755,14 +1755,14 @@ function editActive(initial) {
 }
 
 // ---- updates ---------------------------------------------------------------
-// main.js does the checking; the version tag in the header opens a small
-// popover with the result (it floats over the page, so nothing shifts).
+// main.js does the checking; the version tag (bottom right, in the status bar) opens a
+// small popover with the result (it floats over the page, so nothing shifts). The tag itself
+// says when there is an update: "Update to v1.2.3", then "Updating… 40%", "Restart to update".
 // Windows downloads and installs in-app. macOS downloads the .zip build and
 // swaps the app bundle itself on restart; if that isn't possible the .dmg
 // link is offered instead.
 const IS_MAC = navigator.platform.toLowerCase().includes("mac");
 const versionTags = () => [...document.querySelectorAll("button.version")];
-window.api.appVersion().then((v) => versionTags().forEach((b) => { b.textContent = "v" + v; }));
 let popAnchor = null;
 let lastUpdateState = null;
 
@@ -1771,20 +1771,49 @@ function placeUpdatePop() {
   const anchor = popAnchor && popAnchor.offsetParent ? popAnchor : versionTags().find((b) => b.offsetParent);
   if (!anchor) return;
   const r = anchor.getBoundingClientRect();
+  const h = pop.offsetHeight;
   pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + "px";
-  pop.style.top = r.bottom + 8 + "px";
+  // under the tag where there is room, above it where the tag sits at the bottom of the window
+  // (the status bar: v0.15.0–0.15.3 opened the box under it, off the window, where nobody saw it)
+  pop.style.top = (r.bottom + 8 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 8) : r.bottom + 8) + "px";
 }
-function showUpdatePop() { $("updatePop").classList.remove("hidden"); placeUpdatePop(); }
-function hideUpdate() { $("updatePop").classList.add("hidden"); }
+// A Walmart page on show in the right pane is a native layer: it paints over anything this
+// page draws, the update box included. It is taken down while the box is open.
+const nativePaneUp = () => { try { return appTab === "sheet" && !paneClosed && paneMode !== "market"; } catch { return false; } };
+let popHidPane = false;
+function showUpdatePop() {
+  if ($("updatePop").classList.contains("hidden") && nativePaneUp()) { window.api.hideListing(); popHidPane = true; }
+  $("updatePop").classList.remove("hidden");
+  placeUpdatePop();
+}
+function hideUpdate() {
+  $("updatePop").classList.add("hidden");
+  if (!popHidPane) return;
+  popHidPane = false;
+  if (!document.querySelector(".modal-overlay:not(.hidden)")) dockListing(); // a pop-up still open keeps the pane down itself
+}
+// What the version tag says: the version, or the step the update is at.
+let appVer = "";
+function labelVersion(st) {
+  const text = st?.state === "available" ? `${st.canSelfUpdate === false ? "Get" : "Update to"} v${st.version}`
+    : st?.state === "downloading" ? `Updating… ${st.percent ?? 0}%`
+    : st?.state === "ready" ? "Restart to update"
+    : `v${st?.current || appVer || "—"}`;
+  versionTags().forEach((b) => { b.textContent = text; });
+}
 
 function showUpdate(st) {
   lastUpdateState = st;
   const msg = $("updateMsg"), act = $("updateAct"), later = $("updateLater");
+  // Found in the background while a Walmart page is on show: the tag says it, and the page
+  // is left alone. The box opens when the tag is clicked.
+  const quiet = !st.manual && $("updatePop").classList.contains("hidden") && nativePaneUp();
   const show = (text, action = "", closable = true) => {
     msg.textContent = text; act.textContent = action; later.style.display = closable ? "" : "none";
-    showUpdatePop();
+    if (!quiet) showUpdatePop();
   };
   versionTags().forEach((b) => b.classList.toggle("has-update", ["available", "downloading", "ready"].includes(st.state)));
+  labelVersion(st);
   switch (st.state) {
     case "checking": if (st.manual) show("Checking for updates…", "", false); return;
     case "available":
@@ -1813,11 +1842,14 @@ versionTags().forEach((b) => b.addEventListener("click", (e) => {
   e.stopPropagation();
   popAnchor = b;
   if (!$("updatePop").classList.contains("hidden")) { hideUpdate(); return; }
+  // an update already found, downloading or ready: show that, rather than starting the check again
+  if (lastUpdateState && ["available", "downloading", "ready"].includes(lastUpdateState.state)) { showUpdate({ ...lastUpdateState, manual: true }); return; }
   window.api.checkForUpdates(true);
 }));
 window.addEventListener("mousedown", (e) => { if (!$("updatePop").contains(e.target) && !e.target.closest("button.version")) hideUpdate(); });
 window.addEventListener("resize", () => { if (!$("updatePop").classList.contains("hidden")) placeUpdatePop(); });
 window.api.onUpdateState(showUpdate);
+window.api.appVersion().then((v) => { appVer = v; if (!lastUpdateState || !["available", "downloading", "ready"].includes(lastUpdateState.state)) labelVersion(null); });
 
 // ---- find (Ctrl+F) ---------------------------------------------------------
 // what a cell "contains" for search: its displayed text plus any formula
@@ -2229,6 +2261,7 @@ $("importChoose").addEventListener("click", async () => {
   const res = await window.api.importSheet();
   if (!res || res.canceled) { closeImportModal(); return; }
   if (res.error) { alert("Import failed: " + res.error); closeImportModal(); return; }
+  if (res.costs) { openCostModal(res.costs, res.file); return; } // a cost sheet: it fills in costs, never rows
   const rows = res.rows || [];
   if (!rows.length) {
     alert("No usable rows found. Only SKU (column A) is required.");
@@ -2242,6 +2275,78 @@ $("importChoose").addEventListener("click", async () => {
     `Add them under the current ${items.length} rows (duplicates are skipped), or replace the whole table?`;
   $("importChoiceModal").classList.remove("hidden");
 });
+
+// ---- costs from another app's sheet -------------------------------------------
+// DWS Stock exports its Walmart channel SKUs with a Cost column. Each row here whose SKU is in
+// that sheet (upper and lower case count as the same) takes the sheet's cost. A row the sheet
+// has no cost for keeps the one it has. Nothing changes until Fill is pressed; Ctrl+Z undoes it.
+let costPlan = null;
+function costPlanFor(costs) {
+  const bySku = new Map();
+  for (const c of costs || []) {
+    const k = String(c?.sku ?? "").trim().toUpperCase();
+    if (!k) continue;
+    const had = bySku.get(k);
+    if (!had || (had.cost == null && c.cost != null)) bySku.set(k, c);
+  }
+  const plan = { fresh: [], changed: [], same: 0, blank: 0, absent: 0, inFile: bySku.size };
+  items.forEach((it, i) => {
+    const k = String(it.sku ?? "").trim().toUpperCase();
+    if (!k) return;
+    const c = bySku.get(k);
+    if (!c) { plan.absent++; return; }
+    if (c.cost == null) { plan.blank++; return; }
+    const now = safe(i, "cost");
+    if (!(now > 0)) plan.fresh.push([i, c.cost]);
+    else if (Math.abs(now - c.cost) < 0.005) plan.same++;
+    else plan.changed.push([i, c.cost]);
+  });
+  return plan;
+}
+function openCostModal(costs, file) {
+  const p = (costPlan = costPlanFor(costs));
+  const n = p.fresh.length + p.changed.length;
+  const row = (label, count, cls = "") => `<div class="cost-row ${cls}${count ? "" : " zero"}"><span>${label}</span><b>${count}</b></div>`;
+  $("costFile").textContent = `${String(file || "").split(/[\\/]/).pop()} · ${p.inFile} SKU${p.inFile === 1 ? "" : "s"}`;
+  $("costRows").innerHTML = row("New costs", p.fresh.length, "go") + row("Changed costs", p.changed.length, "go")
+    + row("Same as now", p.same) + row("No cost in the file", p.blank) + row("Not in the file", p.absent);
+  $("costNote").textContent = n ? "Ctrl+Z undoes it." : p.same ? "Your costs already match this file." : "None of your SKUs with a cost are in this file.";
+  $("costOk").textContent = n ? `Fill ${n} cost${n === 1 ? "" : "s"}` : "Nothing to fill";
+  $("costOk").disabled = !n;
+  window.api.hideListing();
+  $("importModal").classList.add("hidden");
+  $("costModal").classList.remove("hidden");
+  (n ? $("costOk") : $("costCancel")).focus();
+}
+function closeCostModal() {
+  costPlan = null;
+  $("costModal").classList.add("hidden");
+  dockListing();
+}
+function fillCosts() {
+  const p = costPlan;
+  if (!p) return;
+  const all = [...p.fresh, ...p.changed];
+  applyMutation(() => { for (const [i, cost] of all) if (items[i]) items[i].cost = cost; });
+  persist();
+  render();
+  closeCostModal();
+  if (typeof actAdd === "function") actAdd({ type: "import", sku: "costs", text: `${all.length} sku${all.length === 1 ? "" : "s"} filled${p.changed.length ? ` · ${p.changed.length} changed` : ""}`, result: "DONE" });
+  if (typeof renderMarket === "function") renderMarket();
+}
+// Tools › Import costs: straight to the file
+async function importCostsFile() {
+  const res = await window.api.importCosts();
+  if (!res || res.canceled) return;
+  if (res.error) { alert("Import failed: " + res.error); return; }
+  openCostModal(res.costs || [], res.file);
+}
+$("costOk").addEventListener("click", fillCosts);
+$("costCancel").addEventListener("click", closeCostModal);
+$("costModal").addEventListener("click", (e) => { if (e.target.id === "costModal") closeCostModal(); });
+$("costModal").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeCostModal(); });
+$("mCostBtn").addEventListener("click", importCostsFile);
+$("plCostBtn").addEventListener("click", importCostsFile);
 
 // ---- keyboard: Sheets-style cell interaction --------------------------------
 // With a cell focused: type to replace, Enter/F2 to edit, Delete to clear,
