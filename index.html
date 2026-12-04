@@ -27,8 +27,8 @@
     <div class="wb-side wbx" id="plSide">
       <div class="wb-h">Groups</div>
       <div id="plGroups" class="wb-fl"></div>
-      <div class="wb-h gap">If you match</div>
-      <div id="plPf" class="wb-fl">
+      <div class="wb-h gap hidden" id="plPfH">If you match</div>
+      <div id="plPf" class="wb-fl hidden">
         <button class="pf ok" data-pf="pfok" title="Losing listings that keep 10% or more if you match the buy box"><span>OK to match</span><span class="n"></span></button>
         <button class="pf low" data-pf="pflow" title="Losing listings that drop under 10% if you match the buy box"><span>Under 10%</span><span class="n"></span></button>
         <button class="pf" data-pf="pfnone" title="Losing listings with no cost typed yet"><span>No cost</span><span class="n"></span></button>
@@ -321,17 +321,21 @@
           <button class="m-chip" data-f="oos" title="Listings Walmart shows as out of stock"><span>Out of stock</span><span class="n"></span></button>
           <button class="m-chip" data-f="missed" title="Listings whose page couldn't be read"><span>Not read</span><span class="n"></span></button>
           <button id="mRaiseBtn" title="Listings where you hold the buy box and the next seller is far enough above you to raise your price"><span>Room to raise</span><span class="n"></span></button>
-          <div class="wb-h gap">If you match</div>
-          <button class="m-chip pf ok" data-f="pfok" title="Losing listings that keep 10% or more if you match the buy box"><span>OK to match</span><span class="n"></span></button>
-          <button class="m-chip pf low" data-f="pflow" title="Losing listings that drop under 10% if you match the buy box"><span>Under 10%</span><span class="n"></span></button>
-          <button class="m-chip pf" data-f="pfnone" title="Losing listings with no cost typed yet"><span>No cost</span><span class="n"></span></button>
+          <div class="wb-h gap hidden" id="mPfH">If you match</div>
+          <button class="m-chip pf ok hidden" data-f="pfok" title="Losing listings that keep 10% or more if you match the buy box"><span>OK to match</span><span class="n"></span></button>
+          <button class="m-chip pf low hidden" data-f="pflow" title="Losing listings that drop under 10% if you match the buy box"><span>Under 10%</span><span class="n"></span></button>
+          <button class="m-chip pf hidden" data-f="pfnone" title="Losing listings with no cost typed yet"><span>No cost</span><span class="n"></span></button>
         </div>
-        <div class="wb-h gap">Tools</div>
-        <button id="mExportBtn" class="wb-tool" title="Export the rows shown (the filter and search in effect) to .xlsx or .csv"><span id="mExportLabel">Export</span></button>
-        <button id="mRpImport" class="wb-tool" title="Import a strategy's download from Seller Center: each item's strategy, minimum and maximum">Import strategy</button>
-        <button id="mCostBtn" class="wb-tool" title="Fill in costs from DWS Stock's Walmart channel SKUs sheet">Import costs</button>
-        <button id="mBbxBtn" class="wb-tool" title="How often to scan, screenshots, and the results file for other apps" aria-label="Scan settings"><span>Scan settings</span></button>
-        <button id="mRaiseRulesBtn" class="wb-tool" title="When to flag a listing as having room to raise, and what price to suggest" aria-label="Raise rules"><span>Raise rules</span></button>
+        <!-- the tools: one line that opens them as a menu (picked from docs/preview/tools-options.png, option 3) -->
+        <div class="wb-sep"></div>
+        <button id="mToolsBtn" class="wb-tools" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mToolsMenu" title="Export, the imports and the scan settings"><span>Tools</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div id="mToolsMenu" class="wb-menu hidden" role="menu" aria-label="Tools">
+          <button id="mExportBtn" class="wb-tool" role="menuitem" title="Export the rows shown (the filter and search in effect) to .xlsx or .csv"><span id="mExportLabel">Export</span><span class="n" id="mExportN"></span></button>
+          <button id="mRpImport" class="wb-tool" role="menuitem" title="Import a strategy's download from Seller Center: each item's strategy, minimum and maximum">Import strategy</button>
+          <button id="mCostBtn" class="wb-tool" role="menuitem" title="Fill in costs from DWS Stock's Walmart channel SKUs sheet">Import costs</button>
+          <button id="mBbxBtn" class="wb-tool" role="menuitem" title="How often to scan, screenshots, and the results file for other apps" aria-label="Scan settings"><span>Scan settings</span></button>
+          <button id="mRaiseRulesBtn" class="wb-tool" role="menuitem" title="When to flag a listing as having room to raise, and what price to suggest" aria-label="Raise rules"><span>Raise rules</span></button>
+        </div>
         <!-- kept for the code that still looks them up; never shown -->
         <span class="hidden"><button id="mLwBtn"><span>Linnworks</span></button><button id="mApiBtn" class="m-api"><span>API</span></button><button id="mMissedBtn">Missed<span class="n"></span></button></span>
         <span class="wb-grow"></span>

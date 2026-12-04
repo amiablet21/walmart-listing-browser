@@ -94,6 +94,17 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .wb-fl:is(.wbx, .wbx *) button.active .n { color: var(--wb-mut); }
   & .wb-fl:is(.wbx, .wbx *) button.pf.ok > span:first-child { color: var(--wb-green); }
   & .wb-fl:is(.wbx, .wbx *) button.pf.low > span:first-child { color: var(--wb-amber); }
+  /* the tools: a rule under the filters, then one line that opens them as a menu
+     (picked from docs/preview/tools-options.png: option 3, "One Tools line"). The menu is
+     placed by market.js: under the line and as wide as it, or above it in a short window. */
+  & .wb-sep:is(.wbx, .wbx *) { flex: none; height: 1px; margin: 12px 10px 10px; background: var(--wb-line); }
+  & .wb-tools:is(.wbx, .wbx *) { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: var(--wb-mut); padding: 6px 10px; border-radius: 6px !important; text-align: left; }
+  & .wb-tools:is(.wbx, .wbx *):hover, & .wb-tools.open:is(.wbx, .wbx *) { background: var(--wb-soft); color: var(--wb-text); }
+  & .wb-tools:is(.wbx, .wbx *) svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--wb-mut); transition: transform .15s; }
+  & .wb-tools.open:is(.wbx, .wbx *) svg { transform: rotate(180deg); }
+  & .wb-menu:is(.wbx, .wbx *) { position: fixed; z-index: 30; display: flex; flex-direction: column; padding: 5px; background: var(--wb-card); border: 1px solid var(--wb-line); border-radius: 8px !important; box-shadow: 0 10px 28px rgba(20, 28, 60, .18); }
+  & .wb-menu:is(.wbx, .wbx *) .wb-tool { padding: 6px 9px; border-radius: 5px !important; color: var(--wb-text); white-space: nowrap; }
+  & .wb-menu:is(.wbx, .wbx *) .wb-tool .n { color: var(--wb-dim); font-family: var(--wb-mono); font-size: 12px; }
   & .wb-kv:is(.wbx, .wbx *) { display: flex; justify-content: space-between; padding: 4px 10px; color: var(--wb-mut); }
   & .wb-kv:is(.wbx, .wbx *) b { font-weight: 400; color: var(--wb-text); font-family: var(--wb-mono); font-size: 12.5px; }
   & .wb-note:is(.wbx, .wbx *) { margin: 4px 10px 0; color: var(--wb-mut); font-size: 12px; }
@@ -144,6 +155,7 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   @media (prefers-reduced-motion: reduce) {
     & .wb-h.live:is(.wbx, .wbx *)::after, & .wb-prog:is(.wbx, .wbx *) .tr::after { display: none; }
     & .wb-prog:is(.wbx, .wbx *) .tr i { transition: none; }
+    & .wb-tools:is(.wbx, .wbx *) svg { transition: none; }
     & .wb-prog:is(.wbx, .wbx *) .row.flash { animation: none; }
   }
 

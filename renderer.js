@@ -768,6 +768,12 @@ function renderHead() {
 // the list can be narrowed from the side column: to one group, and to one of the three
 // "if you match" piles (neither is remembered between launches)
 let sheetSec = "", sheetPf = "";
+// The three "if you match" piles (OK to match / Under 10% / No cost) are switched off for now
+// (asked for on 2026-12-04: "remove these filters for now"): no pile buttons beside the price
+// list or the Market list, no "OK to match" count in the status bar. The margin column and the
+// Profit box on a listing stay: they are the sum itself, not a filter. Set to true to bring
+// the piles back.
+const MATCH_FILTERS_ON = false;
 const escH = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const NUM_FIELDS = new Set(["before", "during", "change", "pct", "regCom", "incCom", "cost", "shipping", "profit"]);
 
@@ -878,7 +884,7 @@ function render() {
       if (secFolded) row.classList.add("hidden");
     }
     const mk = market ? rowFacts(i) : null;
-    const pile = market ? pfOf(i) : null;
+    const pile = market && MATCH_FILTERS_ON ? pfOf(i) : null;
     if (pile) pfCount[pile]++;
     const rowHidden = secFolded || (folds && foldedMods.has(modKey)) || (sheetSec && k.secName !== sheetSec) || (sheetPf && pile !== sheetPf);
     if (!rowHidden) shownRows++;
@@ -1065,6 +1071,9 @@ function render() {
   const secs = [...new Set(ks.map((k) => k.secName))];
   $("plGroups").innerHTML = [["", "All", items.length], ...secs.map((n) => [n, n, secCounts[n]])]
     .map(([key, name, n]) => `<button type="button" data-sec="${escH(key)}"${key === sheetSec ? ' class="active"' : ""}><span>${escH(name)}</span><span class="n">${n}</span></button>`).join("");
+  if (!MATCH_FILTERS_ON) sheetPf = "";
+  $("plPfH").classList.toggle("hidden", !MATCH_FILTERS_ON);
+  $("plPf").classList.toggle("hidden", !MATCH_FILTERS_ON);
   $("plPf").querySelectorAll("button").forEach((b) => {
     b.classList.toggle("active", b.dataset.pf === sheetPf);
     b.querySelector(".n").textContent = market ? String(pfCount[b.dataset.pf]) : "";
@@ -1087,7 +1096,7 @@ $("plGroups").addEventListener("click", (e) => {
 });
 $("plPf").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-pf]");
-  if (!b) return;
+  if (!b || !MATCH_FILTERS_ON) return;
   sheetPf = sheetPf === b.dataset.pf ? "" : b.dataset.pf;
   render();
   document.querySelector(".sheet-wrap").scrollTop = 0;
