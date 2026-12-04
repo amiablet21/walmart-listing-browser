@@ -75,6 +75,7 @@ function setTab(t) {
 }
 function setTabNow(t) {
   paneMarketOff();
+  toolsHide(); // the Tools menu does not follow you to another tab
   appTab = ["market", "repricer", "comp"].includes(t) ? t : "sheet";
   localStorage.setItem("appTab", appTab);
   // the Competitors tab lives inside the Market section: same header, its own body
@@ -513,7 +514,8 @@ function renderMarketNow() {
     b.querySelector(".n").textContent = String(filterCount[b.dataset.f]);
   });
   $("mListCount").textContent = `${rows.length} of ${allFacts.length}`;
-  $("mExportLabel").textContent = `Export ${mFilter === "all" && !mSearch ? "all" : FILTER_NAME[mFilter] || "shown"} · ${rows.length}`;
+  $("mExportLabel").textContent = `Export ${mFilter === "all" && !mSearch ? "all" : FILTER_NAME[mFilter] || "shown"}`;
+  $("mExportN").textContent = String(rows.length);
   const missedRows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowFacts(i).missed);
   $("mMissedBtn").classList.toggle("active", mFilter === "missed");
   $("mMissedBtn").classList.toggle("has-missed", missedRows.length > 0);
@@ -1997,6 +1999,65 @@ function setMarketFilter(f) {
 }
 document.querySelectorAll("#mFilters .m-chip").forEach((b) => b.addEventListener("click", () => setMarketFilter(b.dataset.f)));
 
+// ---- the Tools line -----------------------------------------------------------------------
+// One line under the filters that opens the tools as a menu (picked from
+// docs/preview/tools-options.png: option 3). The tools are the same buttons as before, so
+// their keys (E, comma) and the rail's Settings button work with the menu shut.
+function toolsOpen() { return !$("mToolsMenu").classList.contains("hidden"); }
+function toolsItems() { return [...$("mToolsMenu").querySelectorAll("button:not(.hidden)")]; }
+// under the line and as wide as it; above the line when the window is too short for that
+function toolsPlace() {
+  const menu = $("mToolsMenu");
+  const r = $("mToolsBtn").getBoundingClientRect(), h = menu.offsetHeight;
+  const below = r.bottom + 6 + h <= window.innerHeight - 8;
+  menu.style.left = `${r.left}px`;
+  menu.style.width = `${r.width}px`;
+  menu.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - 6 - h)}px`;
+}
+function toolsShow(focusFirst) {
+  const btn = $("mToolsBtn");
+  $("mToolsMenu").classList.remove("hidden");
+  btn.classList.add("open");
+  btn.setAttribute("aria-expanded", "true");
+  toolsPlace();
+  if (focusFirst) toolsItems()[0]?.focus();
+}
+function toolsHide(backToLine) {
+  if (!toolsOpen()) return;
+  $("mToolsMenu").classList.add("hidden");
+  const btn = $("mToolsBtn");
+  btn.classList.remove("open");
+  btn.setAttribute("aria-expanded", "false");
+  if (backToLine) btn.focus();
+}
+// a click made from the keyboard (Enter, Space) carries detail 0: the first tool takes the focus
+$("mToolsBtn").addEventListener("click", (e) => { if (toolsOpen()) toolsHide(); else toolsShow(e.detail === 0); });
+// picking a tool shuts the menu (the tool's own click has already run)
+$("mToolsMenu").addEventListener("click", (e) => { if (e.target.closest("button")) toolsHide(); });
+// so does a click anywhere else, the window changing size or losing focus
+document.addEventListener("pointerdown", (e) => { if (toolsOpen() && !e.target.closest("#mToolsMenu, #mToolsBtn")) toolsHide(); }, true);
+// while the column scrolls the menu stays with its line (a scroll that is still settling when
+// the line is clicked must not shut it), and shuts once the line has left the column
+$("wbSide").addEventListener("scroll", () => {
+  if (!toolsOpen()) return;
+  const r = $("mToolsBtn").getBoundingClientRect(), s = $("wbSide").getBoundingClientRect();
+  if (r.bottom <= s.top || r.top >= s.bottom) toolsHide(); else toolsPlace();
+});
+window.addEventListener("resize", () => toolsHide());
+window.addEventListener("blur", () => toolsHide());
+// The keys while the menu is open: Esc shuts it, the arrows walk its lines, Enter and Space
+// press the line in focus (the browser does that), and the Market's own keys wait.
+function toolsKey(e) {
+  if (!toolsOpen()) return false;
+  if (e.key === "Escape") toolsHide(true);
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const its = toolsItems(), at = its.indexOf(document.activeElement);
+    its[e.key === "ArrowDown" ? (at + 1) % its.length : at <= 0 ? its.length - 1 : at - 1]?.focus();
+  }
+  return true;
+}
+
 // ---- filters, search, export ---------------------------------------------------------------
 $("mSearch").addEventListener("input", () => { mSearch = $("mSearch").value.trim(); renderMarket(); });
 $("mMissedBtn").addEventListener("click", () => { mFilter = mFilter === "missed" ? "all" : "missed"; renderMarket(); });
@@ -2103,6 +2164,7 @@ window.addEventListener("keydown", (e) => {
   if (!inMarket()) return;
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (toolsKey(e)) { e.stopImmediatePropagation(); return; }
   // Esc belongs to the pop-up that is open: it goes on to that pop-up's own handler
   if (e.key === "Escape" && document.querySelector(".modal-overlay:not(.hidden)")) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
