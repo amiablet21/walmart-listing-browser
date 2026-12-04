@@ -66,6 +66,10 @@ body.wb.market-mode #market#market#market > .m-head { display: none; }
 body.wb.comp-mode #market#market#market > .wb-main { display: none; }
 
 @keyframes wb-spin { to { transform: rotate(360deg); } }
+/* a running scan: the ring around its dot, the light along its bar, a result landing */
+@keyframes wb-ping { from { transform: scale(1); opacity: .7; } 80%, to { transform: scale(2.8); opacity: 0; } }
+@keyframes wb-beam { from { transform: translateX(-68%); } to { transform: translateX(68%); } }
+@keyframes wb-flash { from { background-color: color-mix(in srgb, var(--wb-acc-text) 20%, transparent); } }
 
 body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   background: var(--wb-win); color: var(--wb-text); font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums;
@@ -105,16 +109,43 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .wb-prog:is(.wbx, .wbx *) .big { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
   & .wb-prog:is(.wbx, .wbx *) .big b { font-size: 22px; font-weight: 600; }
   & .wb-prog:is(.wbx, .wbx *) .big span { color: var(--wb-mut); font-family: var(--wb-mono); font-size: 12.5px; }
-  & .wb-prog:is(.wbx, .wbx *) .tr { display: flex; height: 6px; background: var(--wb-soft); border-radius: 3px !important; overflow: hidden; }
-  & .wb-prog:is(.wbx, .wbx *) .tr i { display: block; height: 100%; }
+  & .wb-prog:is(.wbx, .wbx *) .tr { position: relative; display: flex; height: 6px; background: var(--wb-soft); border-radius: 3px !important; overflow: hidden; }
+  & .wb-prog:is(.wbx, .wbx *) .tr i { display: block; height: 100%; transition: width .5s cubic-bezier(.2, .8, .2, 1); }
   & .wb-prog:is(.wbx, .wbx *) .tr .g { background: var(--wb-green); }
   & .wb-prog:is(.wbx, .wbx *) .tr .r { background: var(--wb-red); }
   & .wb-prog:is(.wbx, .wbx *) .tr .x { background: var(--wb-dim); }
   & .wb-prog:is(.wbx, .wbx *) .score { display: flex; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--wb-mut); }
   & .wb-prog:is(.wbx, .wbx *) .score .g { color: var(--wb-green); }
   & .wb-prog:is(.wbx, .wbx *) .score .r { color: var(--wb-red); }
+  & .wb-prog:is(.wbx, .wbx *) .score span:empty { display: none; }
   & .wb-prog:is(.wbx, .wbx *) small { display: block; margin-top: 4px; font-size: 12px; color: var(--wb-mut); }
-  & .wb-prog:is(.wbx, .wbx *) small.cur { font-family: var(--wb-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* while a scan runs it moves: a live dot by the heading, a light along the bar, and each
+     result scrolling past as it is read; a line opens its listing
+     (picked from three moving mock-ups: option 3, "Live feed") */
+  & .wb-h.live:is(.wbx, .wbx *) { position: relative; padding-left: 15px; }
+  & .wb-h.live:is(.wbx, .wbx *)::before, & .wb-h.live:is(.wbx, .wbx *)::after { content: ""; position: absolute; left: 1px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-radius: 50% !important; background: var(--wb-green); }
+  & .wb-h.live:is(.wbx, .wbx *)::after { animation: wb-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
+  & .wb-prog:is(.wbx, .wbx *) .tr::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 32%, color-mix(in srgb, var(--wb-acc-text) 75%, transparent) 50%, transparent 68%); animation: wb-beam 1.9s ease-in-out infinite; }
+  & .wb-prog:is(.wbx, .wbx *) .feed { position: relative; height: 92px; margin-top: 8px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px); mask-image: linear-gradient(to bottom, transparent, #000 16px); }
+  & .wb-prog:is(.wbx, .wbx *) .rows { position: absolute; left: 0; right: 0; bottom: 0; }
+  & .wb-prog:is(.wbx, .wbx *) .row { display: flex; align-items: center; gap: 7px; height: 23px; margin: 0 -6px; padding: 0 6px; border-radius: 4px !important; font-family: var(--wb-mono); font-size: 12px; color: var(--wb-mut); white-space: nowrap; }
+  & .wb-prog:is(.wbx, .wbx *) .row .k { flex: none; width: 11px; height: 11px; display: grid; place-items: center; }
+  & .wb-prog:is(.wbx, .wbx *) .row .k svg { display: block; width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  & .wb-prog:is(.wbx, .wbx *) .row .k .m-spin { width: 9px; height: 9px; border-width: 1.5px; }
+  & .wb-prog:is(.wbx, .wbx *) .row .s { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  & .wb-prog:is(.wbx, .wbx *) .row .v { flex: none; color: var(--wb-dim); }
+  & .wb-prog:is(.wbx, .wbx *) .row.g :is(.k, .v) { color: var(--wb-green); }
+  & .wb-prog:is(.wbx, .wbx *) .row.r :is(.k, .v) { color: var(--wb-red); }
+  & .wb-prog:is(.wbx, .wbx *) .row.a :is(.k, .v) { color: var(--wb-amber); }
+  & .wb-prog:is(.wbx, .wbx *) .row.now { color: var(--wb-text); }
+  & .wb-prog:is(.wbx, .wbx *) .row.go { cursor: pointer; }
+  & .wb-prog:is(.wbx, .wbx *) .row.go:hover { background: var(--wb-soft); color: var(--wb-text); }
+  & .wb-prog:is(.wbx, .wbx *) .row.flash { animation: wb-flash .8s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    & .wb-h.live:is(.wbx, .wbx *)::after, & .wb-prog:is(.wbx, .wbx *) .tr::after { display: none; }
+    & .wb-prog:is(.wbx, .wbx *) .tr i { transition: none; }
+    & .wb-prog:is(.wbx, .wbx *) .row.flash { animation: none; }
+  }
 
   /* ---- the middle: search, the table, the dock ---- */
   & .wb-mid:is(.wbx, .wbx *) { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; background: var(--wb-mid); }
@@ -212,6 +243,17 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .d-sub:is(.wbx, .wbx *) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 2px; font-size: 12.5px; color: var(--wb-mut); }
   & .d-links:is(.wbx, .wbx *) { display: inline-flex; gap: 10px; }
   & .d-links:is(.wbx, .wbx *) #mRecheck { display: none; } /* it is one of the three buttons at the foot */
+  /* a listing's links are icons in the top right corner of its head; point at one for its name
+     (picked from docs/preview/workbench-built/link-icon-options.png, option 1) */
+  & .d-head.ico:is(.wbx, .wbx *) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
+  & .d-head.ico:is(.wbx, .wbx *) > :is(.d-title, .d-sub) { grid-column: 1; }
+  & .d-ico:is(.wbx, .wbx *) { grid-column: 2; grid-row: 1 / span 2; gap: 2px; margin: -5px -6px 0 0; }
+  & .d-ico:is(.wbx, .wbx *) .d-lk { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px !important; color: var(--wb-mut); }
+  & .d-ico:is(.wbx, .wbx *) .d-lk svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  & .d-ico:is(.wbx, .wbx *) .d-lk:hover:not(:disabled) { background: var(--wb-soft); color: var(--wb-text); text-decoration: none; }
+  & .d-ico:is(.wbx, .wbx *) .d-lk:disabled { color: var(--wb-dim); opacity: .55; }
+  & .d-ico:is(.wbx, .wbx *) .d-lk.done { color: var(--wb-green); }
+  & .d-ico:is(.wbx, .wbx *) .d-lk.done::after { content: "Copied"; position: absolute; z-index: 2; top: 30px; right: 0; padding: 2px 8px; border-radius: 4px !important; background: var(--wb-card); box-shadow: inset 0 0 0 1px var(--wb-line); color: var(--wb-green); font-size: 11.5px; white-space: nowrap; }
   & .m-group:is(.wbx, .wbx *) { margin-top: 6px; font-size: 12.5px; color: var(--wb-mut); }
   & .m-group:is(.wbx, .wbx *) a { color: var(--wb-acc-text); }
   & .m-verdict:is(.wbx, .wbx *) { margin: 12px 0 0; padding: 11px 14px; background: var(--wb-card); border: 1px solid var(--wb-line); border-radius: 8px !important; }
@@ -312,7 +354,6 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
      left, so the store line sits just over the buttons. */
   & #mPanel { padding-top: 14px; }
   & #mPanel .d-sub { margin-top: 4px; gap: 3px 10px; }
-  & #mPanel .d-links { gap: 14px; }
   & #mPanel .d-two { flex: 1 0 auto; padding-bottom: 10px; }
   & #mPanel .m-card { margin-top: 8px; border: 1px solid var(--wb-line); border-radius: 8px !important; background: var(--wb-card); overflow: hidden; }
   & #mPanel .d-sell { margin-top: 12px; }
