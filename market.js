@@ -110,7 +110,7 @@ let mFilter = "all";      // all | lost | won | oos | missed (the chips beside t
 let mSearch = "";
 let mEditing = null;      // { i, k } — Amazon listing whose price is being typed
 let mStoreEditing = false; // the store-name line is a field
-let mScan = { running: false, done: 0, total: 0, current: "", stop: false, startedAt: 0 };
+let mScan = { running: false, done: 0, total: 0, current: "", stop: false, startedAt: 0, feed: [] };
 let mResume = null;       // a stopped full scan: { ids: [still to read], total, scanId, usedApi, startedAt }
 let mNotice = "";         // why the last scan paused (robot check), shown where the last-scan line is
 let mLastScan = Number(localStorage.getItem("marketLastScan")) || 0;
@@ -410,6 +410,17 @@ function rowMatches(i) {
   return true;
 }
 
+// A row's gap. Losing: how far above the buy box seller you are. Winning: how far the next
+// seller is above you.
+function gapOf(i) {
+  const f = rowFacts(i);
+  const holder = f.sellers.find((x) => x.isBB) || null;
+  const yours = f.me ? f.me.price : f.during > 0 ? f.during : null;
+  if (f.lost) return { yours, kind: "r", gap: f.me && holder ? round2m(f.me.total - holder.total) : yours != null ? round2m(yours - f.bb.price) : null };
+  if (f.bb && f.mine) { const r = raiseFor(f); return { yours, kind: "g", gap: r && !r.only && r.gap > 0 ? -r.gap : null, r }; }
+  return { yours, kind: "x", gap: null };
+}
+
 // ---- rendering: the table ---------------------------------------------------------
 function renderMarket() {
   if (!inMarket()) { if (mktPane() && !rpTyping()) paneMarketDraw(); return; }
@@ -439,16 +450,7 @@ function renderMarketNow() {
     if (lw && all.length > 1) ordered.push({ parent: true, lw, members, all });
     for (const i of members) ordered.push({ i, grouped: !!(lw && all.length > 1) });
   }
-  // each row's gap first: the bars are drawn against the widest gap on screen.
-  // Losing: how far above the buy box seller you are. Winning: how far the next seller is above you.
-  const gapOf = (i) => {
-    const f = rowFacts(i);
-    const holder = f.sellers.find((x) => x.isBB) || null;
-    const yours = f.me ? f.me.price : f.during > 0 ? f.during : null;
-    if (f.lost) return { yours, kind: "r", gap: f.me && holder ? round2m(f.me.total - holder.total) : yours != null ? round2m(yours - f.bb.price) : null };
-    if (f.bb && f.mine) { const r = raiseFor(f); return { yours, kind: "g", gap: r && !r.only && r.gap > 0 ? -r.gap : null, r }; }
-    return { yours, kind: "x", gap: null };
-  };
+  // each row's gap first: the bars are drawn against the widest gap on screen
   const gaps = new Map(ordered.filter((g) => !g.parent).map((g) => [g.i, gapOf(g.i)]));
   const widest = Math.max(0.01, ...[...gaps.values()].map((x) => Math.abs(x.gap || 0)));
   for (const g of ordered) {
@@ -557,42 +559,141 @@ function renderScanBar() {
 }
 
 // The Scan box in the side column. Idle: when the last scan was, when the next one is due.
-// Running: how far, the score so far (green winning, red losing, grey the rest), time left,
-// and the listing being read.
+// Running: how far, the score so far (green winning, red losing, grey the rest), each result
+// scrolling past as it is read, and the time left.
 function renderScanBox() {
   const el = $("wbScan");
   if (!el) return;
   $("wbScanH").textContent = mScan.running ? "Scanning" : "Scan";
-  let html;
-  if (mScan.running) {
-    const total = Math.max(1, mScan.total), pct = Math.round((mScan.done / total) * 100);
-    let won = 0, lost = 0, other = 0;
-    for (let i = 0; i < items.length; i++) {
-      const bb = items[i].buyBox;
-      if (!bb || !idOf(items[i]) || (bb.at || bb.missedAt || 0) < mScan.startedAt) continue;
-      const f = rowFacts(i);
-      if (f.bb && f.mine) won++; else if (f.lost) lost++; else other++;
-    }
-    const read = mScan.done - (mScan.base || 0);
-    const left = read > 0 ? Math.round(((Date.now() - mScan.startedAt) / read) * (mScan.total - mScan.done) / 1000) : null;
-    const w = (n) => `${Math.round((n / total) * 1000) / 10}%`;
-    html = `<div class="wb-prog"><div class="big"><b>${pct}%</b><span>${mScan.done} of ${mScan.total}</span></div>
-      <div class="tr"><i class="g" style="width:${w(won)}"></i><i class="r" style="width:${w(lost)}"></i><i class="x" style="width:${w(other)}"></i></div>
-      <div class="score"><span class="g">${won} winning</span><span class="r">${lost} losing</span>${other ? `<span>${other} other</span>` : ""}</div>
-      <small>${mScan.stop ? "Stopping…" : left != null ? `about ${left >= 90 ? Math.round(left / 60) + " min" : left + " s"} left` : "starting…"}</small>
-      <small class="cur" title="${esc(mScan.current || "")}">${esc(mScan.current || "")}</small></div>`;
-  } else {
-    const next = nextScanAt();
-    const took = mLastScanMs ? (mLastScanMs >= 90000 ? Math.round(mLastScanMs / 60000) + " min" : Math.round(mLastScanMs / 1000) + " s") : "";
-    html = `<div class="wb-kv" title="${mLastScan ? esc(`${mLastScanN || items.filter(idOf).length} listings${took ? " · " + took : ""}`) : ""}"><span>Last</span><b>${mLastScan ? esc(when(mLastScan)) : "never"}</b></div>
+  $("wbScanH").classList.toggle("live", mScan.running);
+  if (mScan.running) { renderScanLive(el); return; }
+  el._scan = null;
+  const next = nextScanAt();
+  const took = mLastScanMs ? (mLastScanMs >= 90000 ? Math.round(mLastScanMs / 60000) + " min" : Math.round(mLastScanMs / 1000) + " s") : "";
+  const html = `<div class="wb-kv" title="${mLastScan ? esc(`${mLastScanN || items.filter(idOf).length} listings${took ? " · " + took : ""}`) : ""}"><span>Last</span><b>${mLastScan ? esc(when(mLastScan)) : "never"}</b></div>
       <div class="wb-kv"><span>Next</span><b>${next == null ? "—" : next <= Date.now() ? "due now" : esc(when(next))}</b></div>
       <div class="wb-kv"><span>Auto</span><b>${bbx.settings.scheduleOn ? `every ${Math.min(48, Math.max(0.5, Number(bbx.settings.everyHours) || 3))}h` : "off"}</b></div>
       ${mResume ? `<div class="wb-note">Stopped at ${mResume.total - mResume.ids.length} of ${mResume.total}</div>` : ""}${mNotice ? `<div class="wb-note warn">${esc(mNotice)}</div>` : ""}`;
-  }
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 
+// ---- the scan's live feed ------------------------------------------------------------
+// One line per listing the scan has read (mScan.feed, oldest first): a mark, the SKU, and how it
+// went. kind: g winning, r losing, a a read that failed, x nothing to compare, n a note.
+const FEED_ROWS = 6;   // lines kept in the box: four show, the older ones fade out at the top
+const FEED_ROW_H = 23; // px, the same as .row in workbench.css
+const FEED_MARK = {
+  g: `<svg viewBox="0 0 10 10"><path d="M1.5 5.4 4 7.8 8.5 2.6"/></svg>`,
+  r: `<svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2 2.2 7.8"/></svg>`,
+  a: `<svg viewBox="0 0 10 10"><path d="M5 1.8v4M5 8.1v.1"/></svg>`,
+  x: `<svg viewBox="0 0 10 10"><path d="M2.5 5h5"/></svg>`,
+};
+FEED_MARK.n = FEED_MARK.g;
+// The line for a listing that has just been read. The number on a losing line is the same one
+// the list's Gap column shows.
+function feedLine(i, id) {
+  const it = items[i], box = it?.buyBox;
+  const sku = String(it?.sku || id);
+  const x = it ? gapOf(i) : { kind: "x" };
+  if (x.kind === "r") return x.gap > 0.005
+    ? { id, sku, kind: "r", text: `+${money(x.gap)}`, tip: `Losing: you are ${fmt(x.gap)} above the buy box` }
+    : { id, sku, kind: "r", text: "lost", tip: "Losing the buy box" };
+  if (x.kind === "g") return { id, sku, kind: "g", text: "won", tip: "You hold the buy box" };
+  if (box?.robot) return { id, sku, kind: "a", text: "robot check", tip: "Walmart asked for a robot check" };
+  if (box?.oos) return { id, sku, kind: "x", text: "no stock", tip: "Out of stock" };
+  if (box?.noBuyBox) return { id, sku, kind: "x", text: "no buy box", tip: "Nobody holds the buy box" };
+  if (!(box?.price > 0)) return { id, sku, kind: "a", text: "missed", tip: "Couldn't read this listing" };
+  return { id, sku, kind: "x", text: "not read", tip: "The buy box seller wasn't read" };
+}
+// The box is built once per scan; after that only its parts change, so the bar can grow and
+// the lines can slide instead of jumping.
+function renderScanLive(el) {
+  if (el._scan !== mScan) {
+    el._scan = mScan; el._seen = 0; el.dataset.html = "";
+    el.innerHTML = `<div class="wb-prog"><div class="big"><b></b><span></span></div>
+      <div class="tr"><i class="g"></i><i class="r"></i><i class="x"></i></div>
+      <div class="feed"><div class="rows"></div></div>
+      <div class="score"><span class="g"></span><span class="r"></span><span class="o"></span></div>
+      <small class="left"></small></div>`;
+  }
+  const q = (sel) => el.querySelector(sel);
+  const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  const total = Math.max(1, mScan.total), pct = Math.round((mScan.done / total) * 100);
+  let won = 0, lost = 0, other = 0;
+  for (let i = 0; i < items.length; i++) {
+    const bb = items[i].buyBox;
+    if (!bb || !idOf(items[i]) || (bb.at || bb.missedAt || 0) < mScan.startedAt) continue;
+    const f = rowFacts(i);
+    if (f.bb && f.mine) won++; else if (f.lost) lost++; else other++;
+  }
+  const read = mScan.done - (mScan.base || 0);
+  const left = read > 0 ? Math.round(((Date.now() - mScan.startedAt) / read) * (mScan.total - mScan.done) / 1000) : null;
+  set(q(".big b"), `${pct}%`);
+  set(q(".big span"), `${mScan.done} of ${mScan.total}`);
+  [won, lost, other].forEach((n, k) => { const w = `${Math.round((n / total) * 1000) / 10}%`, bar = q(".tr").children[k]; if (bar.style.width !== w) bar.style.width = w; });
+  set(q(".score .g"), `${won} winning`);
+  set(q(".score .r"), `${lost} losing`);
+  set(q(".score .o"), other ? `${other} other` : "");
+  set(q(".left"), mScan.stop ? "Stopping…" : left != null ? `about ${left >= 90 ? Math.round(left / 60) + " min" : left + " s"} left` : "starting…");
+
+  // the feed: lines that came in since the last draw, then the one being read (a turning ring)
+  const rows = q(".rows"), feed = mScan.feed;
+  const behind = feed.length - el._seen;
+  if (behind > FEED_ROWS) el._seen = feed.length - FEED_ROWS; // back from another tab: only the newest
+  let now = rows.querySelector(".now"), added = 0;
+  for (; el._seen < feed.length; el._seen++) {
+    const e = feed[el._seen];
+    let row = now && now.dataset.id === e.id ? now : null; // the line being read becomes its result
+    if (row) now = null; else { row = document.createElement("div"); rows.insertBefore(row, now); added++; }
+    row.className = `row ${e.kind}${e.kind === "n" ? "" : " go"}${behind <= 2 ? " flash" : ""}`;
+    row.dataset.id = e.id;
+    row.title = `${e.sku} · ${e.tip}`;
+    row.innerHTML = `<span class="k">${FEED_MARK[e.kind]}</span><span class="s">${esc(e.sku)}</span><span class="v">${esc(e.text)}</span>`;
+  }
+  const lastId = feed.length ? feed[feed.length - 1].id : "";
+  const want = mScan.step === "api" ? { id: "api", s: "Walmart API", v: mScan.stepN }
+    : mScan.step && mScan.currentId && mScan.currentId !== lastId
+      ? (mScan.step === "amazon" ? { id: mScan.currentId, s: mScan.current, v: mScan.stepN } : { id: mScan.currentId, s: mScan.sku || mScan.currentId, v: "reading" })
+      : null;
+  if (want) {
+    if (!now) {
+      now = document.createElement("div");
+      now.innerHTML = `<span class="k"><span class="m-spin"></span></span><span class="s"></span><span class="v"></span>`;
+      rows.appendChild(now); added++;
+    }
+    now.className = `row now${want.id === "api" ? "" : " go"}`;
+    now.dataset.id = want.id;
+    set(now.children[1], want.s); set(now.children[2], want.v || "");
+    now.title = want.id === "api" ? "Asking Walmart's API about every SKU" : `${want.s} · being read now`;
+  } else if (now) now.remove();
+  while (rows.children.length > FEED_ROWS) rows.firstElementChild.remove();
+  // a new line pushes the others up
+  if (added && behind <= 2 && rows.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    rows.animate([{ transform: `translateY(${Math.min(added, 2) * FEED_ROW_H}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+}
+// a line in the feed opens its listing
+$("wbScan")?.addEventListener("click", (e) => {
+  const row = e.target.closest(".row.go");
+  if (!row) return;
+  const i = rowsWithItem(row.dataset.id)[0];
+  if (i == null) return;
+  if (!mOrder.includes(i)) { mFilter = "all"; mSearch = ""; $("mSearch").value = ""; }
+  mSelected = i; mEditing = null;
+  renderMarket();
+  document.querySelector(`#mTbody [data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
+});
+
 // ---- rendering: the right panel (design B: identity card + Walmart card + Amazon card) ----
+// The listing's links, as icons in the top right corner of its head: the screenshot, the
+// listing on Walmart, the diagnostics (and the tick shown for a moment after they are copied).
+const D_ICON = {
+  shot: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5H7l1.6-2.5h6.8L17 8.5h2.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V10a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13.5" r="3.2"/></svg>`,
+  open: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13.5v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6h5"/></svg>`,
+  diag: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4l2.5-7 4.5 13 2.5-6H21"/></svg>`,
+  done: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+};
+const D_DIAG_TIP = "Diagnostics: copy this listing's details (to send when something looks wrong)";
 function renderPanel() {
   const p = $("mPanel");
   const i = mSelected;
@@ -742,13 +843,14 @@ function renderPanel() {
     : wfx ? `<span class="m-fund dim">Walmart Funded</span><span class="r">eligible, not active</span>`
     : `<span class="m-fund dim">Walmart Funded</span><span class="r">${wfLoaded() ? "none" : keysReady() ? "not checked yet" : "needs API keys"}</span>`;
   p.innerHTML = `
-    <div class="d-head">
+    <div class="d-head ico">
       <div class="d-title"><h2>${esc(it.sku || "(no SKU)")}</h2>${fundBadge}<span class="m-st ${stat.k === "win" ? "w" : stat.k === "lose" ? "l" : "n"}">${stat.h}</span></div>
-      <div class="d-sub"><span class="m-muted">item ${esc(it.itemId)}${it.buyBox?.at ? ` · read ${when(it.buyBox.at)}` : ""}</span><span class="d-links">
-        <button type="button" class="d-lk" id="mShotEye" ${shot ? "" : "disabled"} title="${shot ? `See the screenshot of the ${shot.kind === "buybox" ? "buy box" : "seller list"} · ${when(shot.at)}` : "No screenshot yet"}">Screenshot</button>
-        <button type="button" class="d-lk" id="mOpenWm" title="Open the Walmart listing">Open on Walmart</button>
+      <div class="d-sub"><span class="m-muted">item ${esc(it.itemId)}${it.buyBox?.at ? ` · read ${when(it.buyBox.at)}` : ""}</span></div>
+      <span class="d-links d-ico">
+        <button type="button" class="d-lk" id="mShotEye" ${shot ? "" : "disabled"} aria-label="Screenshot" title="${shot ? `Screenshot of the ${shot.kind === "buybox" ? "buy box" : "seller list"} · ${when(shot.at)}` : "No screenshot yet"}">${D_ICON.shot}</button>
+        <button type="button" class="d-lk" id="mOpenWm" aria-label="Open on Walmart" title="Open on Walmart">${D_ICON.open}</button>
         <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">Re-check</button>
-        <button type="button" class="d-lk" id="mDiag" title="Copy diagnostics for this listing (to send when something looks wrong)">Diagnostics</button></span></div>
+        <button type="button" class="d-lk" id="mDiag" aria-label="Diagnostics" title="${D_DIAG_TIP}">${D_ICON.diag}</button></span>
     </div>
     ${groupLine}
     ${verdictHtml}
@@ -821,7 +923,7 @@ function renderPanel() {
       status: f.mine ? "winning" : f.lost ? "losing" : "unknown", incentive: f.wf || null,
       repricer: rpOn() && it.sku ? { state: rState(String(it.sku).trim()), edit: rEdits[rKey(it.sku)] || null, sent: rSent[rKey(it.sku)] || null, importedAt: rpr.fileAt || null } : null };
     const text = "Walmart Listing Browser diagnostics\n" + JSON.stringify(report, null, 1);
-    try { await navigator.clipboard.writeText(text); b.classList.add("done"); b.textContent = "Copied"; setTimeout(() => { b.classList.remove("done"); b.textContent = "Diagnostics"; }, 1600); }
+    try { await navigator.clipboard.writeText(text); b.classList.add("done"); b.innerHTML = D_ICON.done; b.title = "Copied"; setTimeout(() => { b.classList.remove("done"); b.innerHTML = D_ICON.diag; b.title = D_DIAG_TIP; }, 1600); }
     catch { alert(text.slice(0, 3000)); }
   });
   p.querySelector("#mOpenWm")?.addEventListener("click", () => window.api.openExternal(it.itemId));
@@ -1348,7 +1450,7 @@ function apiScanText() {
   return got === asked ? " · Walmart API knew every SKU" : ` · Walmart API knew ${got} of ${asked} SKUs`;
 }
 window.api.onApiProgress?.(({ done, total }) => {
-  if (mScan.running && mScan.step === "api") { mScan.current = `Walmart API: ${done} of ${total} SKUs`; renderScanBar(); }
+  if (mScan.running && mScan.step === "api") { mScan.current = `Walmart API: ${done} of ${total} SKUs`; mScan.stepN = `${done} of ${total}`; renderScanBar(); }
 });
 // One row's full read (every seller, a fresh screenshot), outside a full scan.
 function readPageFor(i) { return runMarketScan([i]); }
@@ -1374,7 +1476,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   const resume = full && opts.resume && mResume ? mResume : null;
   hideAmazonPage();
   mNotice = "";
-  mScan = { running: true, done: 0, total: 0, base: 0, current: "", currentId: "", step: "", stepN: "", stop: false, startedAt: Date.now(), auto: !!opts.auto };
+  mScan = { running: true, done: 0, total: 0, base: 0, current: "", currentId: "", sku: "", step: "", stepN: "", stop: false, startedAt: Date.now(), auto: !!opts.auto, feed: [] };
   if (full && !resume) { mResume = null; localStorage.setItem("marketLastScanStart", String(Date.now())); }
   if (full && !resume && keysReady()) refreshIncentives(); // alongside the scan, not held up by it
   renderMarket();
@@ -1402,12 +1504,13 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   if (apiReady() && !resume) {
     const skus = [...new Set(rows.map((i) => String(items[i].sku ?? "").trim()).filter(Boolean))];
     if (skus.length) {
-      mScan.step = "api"; mScan.current = `Walmart API: 0 of ${skus.length} SKUs`;
+      mScan.step = "api"; mScan.current = `Walmart API: 0 of ${skus.length} SKUs`; mScan.stepN = `0 of ${skus.length}`;
       renderMarket();
       const res = await window.api.marketInsights(skus).catch(() => null);
       if (!mScan.stop) {
         if (res?.ok) {
           usedApi = `${Object.keys(res.bySku).length}/${skus.length}`;
+          mScan.feed.push({ id: "api", sku: "Walmart API", kind: "n", text: `${Object.keys(res.bySku).length} of ${skus.length}`, tip: "SKUs Walmart's API knew" });
           if (!Object.keys(res.bySku).length) mScan.apiNone = skus.length;
           for (const [sku, ins] of Object.entries(res.bySku)) {
             rememberApi(sku, ins, res.at);
@@ -1419,10 +1522,11 @@ async function runMarketScan(onlyRows = null, opts = {}) {
         } else {
           mScan.apiError = res?.error || "The Walmart API didn't answer.";
           usedApi = "err";
+          mScan.feed.push({ id: "api", sku: "Walmart API", kind: "a", text: "failed", tip: mScan.apiError });
           localStorage.setItem("marketLastApiError", mScan.apiError);
         }
       }
-      mScan.step = ""; mScan.current = "";
+      mScan.step = ""; mScan.current = ""; mScan.stepN = "";
       renderMarket();
     }
   }
@@ -1433,7 +1537,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
     if (mScan.stop) break;
     const rowsFor = items.map((_, i) => i).filter((i) => idOf(items[i]) === id);
     const sku = items[rowsFor[0]]?.sku || id;
-    mScan.currentId = id;
+    mScan.currentId = id; mScan.sku = String(sku);
     // 2) page read: the buy box, every seller with shipping, and the screenshot
     mScan.current = `Walmart: ${sku}`; mScan.step = "walmart";
     renderMarket();
@@ -1461,6 +1565,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
       if (n < entries.length - 1) await sleep(rnd(AMZ_PAUSE_MS[0], AMZ_PAUSE_MS[1]));
     }
     mScan.done++;
+    mScan.feed.push(feedLine(rowsFor[0], id));
     saveQuiet();
     renderMarket();
     if (!mScan.stop && ids.length > 1) await sleep(WM_PAUSE_MS);
