@@ -27,8 +27,8 @@
     <div class="wb-side wbx" id="plSide">
       <div class="wb-h">Groups</div>
       <div id="plGroups" class="wb-fl"></div>
-      <div class="wb-h gap">If you match</div>
-      <div id="plPf" class="wb-fl">
+      <div class="wb-h gap hidden" id="plPfH">If you match</div>
+      <div id="plPf" class="wb-fl hidden">
         <button class="pf ok" data-pf="pfok" title="Losing listings that keep 10% or more if you match the buy box"><span>OK to match</span><span class="n"></span></button>
         <button class="pf low" data-pf="pflow" title="Losing listings that drop under 10% if you match the buy box"><span>Under 10%</span><span class="n"></span></button>
         <button class="pf" data-pf="pfnone" title="Losing listings with no cost typed yet"><span>No cost</span><span class="n"></span></button>
@@ -321,10 +321,10 @@
           <button class="m-chip" data-f="oos" title="Listings Walmart shows as out of stock"><span>Out of stock</span><span class="n"></span></button>
           <button class="m-chip" data-f="missed" title="Listings whose page couldn't be read"><span>Not read</span><span class="n"></span></button>
           <button id="mRaiseBtn" title="Listings where you hold the buy box and the next seller is far enough above you to raise your price"><span>Room to raise</span><span class="n"></span></button>
-          <div class="wb-h gap">If you match</div>
-          <button class="m-chip pf ok" data-f="pfok" title="Losing listings that keep 10% or more if you match the buy box"><span>OK to match</span><span class="n"></span></button>
-          <button class="m-chip pf low" data-f="pflow" title="Losing listings that drop under 10% if you match the buy box"><span>Under 10%</span><span class="n"></span></button>
-          <button class="m-chip pf" data-f="pfnone" title="Losing listings with no cost typed yet"><span>No cost</span><span class="n"></span></button>
+          <div class="wb-h gap hidden" id="mPfH">If you match</div>
+          <button class="m-chip pf ok hidden" data-f="pfok" title="Losing listings that keep 10% or more if you match the buy box"><span>OK to match</span><span class="n"></span></button>
+          <button class="m-chip pf low hidden" data-f="pflow" title="Losing listings that drop under 10% if you match the buy box"><span>Under 10%</span><span class="n"></span></button>
+          <button class="m-chip pf hidden" data-f="pfnone" title="Losing listings with no cost typed yet"><span>No cost</span><span class="n"></span></button>
         </div>
         <div class="wb-h gap">Tools</div>
         <button id="mExportBtn" class="wb-tool" title="Export the rows shown (the filter and search in effect) to .xlsx or .csv"><span id="mExportLabel">Export</span></button>

@@ -393,7 +393,7 @@ function pfOf(i) {
 }
 function rowMatches(i) {
   const f = rowFacts(i);
-  if (mFilter.startsWith("pf") && pfOf(i) !== mFilter) return false;
+  if (MATCH_FILTERS_ON && mFilter.startsWith("pf") && pfOf(i) !== mFilter) return false;
   if (mFilter === "lost" && !f.lost) return false;
   if (mFilter === "won" && !f.mine) return false;
   if (mFilter === "wf" && f.wf?.status !== "enrolled") return false;
@@ -497,7 +497,7 @@ function renderMarketNow() {
   }
   // the filter chips, each with how many listings it holds
   const allFacts = items.map((_, i) => i).filter((i) => idOf(items[i])).map(rowFacts);
-  const pfAll = items.map((_, i) => i).filter((i) => idOf(items[i])).map(pfOf);
+  const pfAll = MATCH_FILTERS_ON ? items.map((_, i) => i).filter((i) => idOf(items[i])).map(pfOf) : [];
   const filterCount = { all: allFacts.length, lost: allFacts.filter((f) => f.lost).length, won: allFacts.filter((f) => f.mine).length,
     oos: allFacts.filter((f) => f.it.buyBox?.oos).length, missed: allFacts.filter((f) => f.missed).length,
     wf: allFacts.filter((f) => f.wf?.status === "enrolled").length,
@@ -505,6 +505,9 @@ function renderMarketNow() {
   // the Walmart-funded chip appears once the list has been read
   document.querySelector("#mFilters .m-wf-chip").classList.toggle("hidden", !wfLoaded());
   if (mFilter === "wf" && !wfLoaded()) mFilter = "all";
+  // the "if you match" piles, while they are switched off
+  document.querySelectorAll("#mPfH, #mFilters .pf").forEach((el) => el.classList.toggle("hidden", !MATCH_FILTERS_ON));
+  if (!MATCH_FILTERS_ON && mFilter.startsWith("pf")) mFilter = "all";
   document.querySelectorAll("#mFilters .m-chip").forEach((b) => {
     b.classList.toggle("active", mFilter === b.dataset.f);
     b.querySelector(".n").textContent = String(filterCount[b.dataset.f]);
@@ -524,7 +527,7 @@ function renderMarketNow() {
   $("mRaiseBtn").classList.toggle("has-raise", raiseN > 0);
   $("mRaiseBtn").querySelector(".n").textContent = String(raiseN);
   // the status bar: who you are and the score
-  $("wbStat").innerHTML = `<span class="who"><i></i>${esc(myStore)}</span><span>${filterCount.lost} losing</span><span>${filterCount.won} winning</span>${filterCount.pfok ? `<span>${filterCount.pfok} OK to match</span>` : ""}`;
+  $("wbStat").innerHTML = `<span class="who"><i></i>${esc(myStore)}</span><span>${filterCount.lost} losing</span><span>${filterCount.won} winning</span>${MATCH_FILTERS_ON && filterCount.pfok ? `<span>${filterCount.pfok} OK to match</span>` : ""}`;
   if (!mScan.running) {
     const next = nextScanAt();
     const nextText = next ? ` · next scan ${next <= Date.now() ? "due now" : when(next)}` : "";
@@ -1986,7 +1989,7 @@ $("lwClear").addEventListener("click", () => {
 
 // The filter chips beside the search box: All / Losing / Winning / Out of stock / Not read.
 function setMarketFilter(f) {
-  mFilter = f;
+  mFilter = !MATCH_FILTERS_ON && f.startsWith("pf") ? "all" : f;
   const shown = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
   if (!shown.includes(mSelected)) mSelected = shown[0] ?? -1; // the panel follows the filter
   mEditing = null;
