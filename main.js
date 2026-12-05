@@ -7,6 +7,7 @@ const fs = require("fs");
 const { buildRepricerBuffer, DEFAULT_STRATEGY } = require("./repricer");
 const { buildIncentiveBuffer } = require("./incentive");
 const { WalmartClient } = require("./walmartApi");
+const { LinnworksClient } = require("./linnworks");
 const { captureShot } = require("./shots");
 const { STORE_SCRIPT, SELLER_LINKS_SCRIPT } = require("./storeScript");
 const { autoUpdater } = require("electron-updater");
@@ -1907,6 +1908,86 @@ async function marketInsights(skus) {
   }
 }
 
+// ---- Linnworks stock (Market tab) ----------------------------------------------
+// How much stock Linnworks holds for each SKU, read through the Linnworks API
+// (linnworks.js). Read-only: nothing in Linnworks is changed. The three keys live in
+// userData/linnworks.json, the Application Secret and the Token encrypted like the
+// Walmart secret; the renderer only learns whether they are stored. The last answer
+// is kept in userData/linnworks-stock.json so the numbers show right away at the next
+// launch, and the start of Linnworks' own answer in linnworks-debug.json, for checking
+// the reader against the real thing.
+let lwFile = null;
+let lwStockFile = null;
+let lwRunning = null;
+const lwEvery = (v) => (Number(v) >= 5 && Number(v) <= 240 ? Math.round(Number(v)) : 15);
+const lwLowAt = (v) => (Number(v) >= 0 && Number(v) <= 9999 ? Math.round(Number(v)) : 0);
+function loadLw() {
+  try { return JSON.parse(fs.readFileSync(lwFile, "utf8")) || {}; } catch { return {}; }
+}
+// What the renderer may see: never the secret or the token themselves.
+function publicLw() {
+  const cfg = loadLw();
+  return { appId: cfg.appId || "", hasSecret: !!decryptSecret(cfg.secret), hasToken: !!decryptSecret(cfg.token),
+    auto: cfg.auto !== false, everyMin: lwEvery(cfg.everyMin), lowAt: lwLowAt(cfg.lowAt) };
+}
+function saveLw(patch) {
+  const next = { ...loadLw() };
+  if (typeof patch?.appId === "string") next.appId = patch.appId.trim();
+  // an empty secret or token in the form means "keep the one already stored"
+  if (typeof patch?.appSecret === "string" && patch.appSecret.trim()) next.secret = encryptSecret(patch.appSecret.trim());
+  if (typeof patch?.token === "string" && patch.token.trim()) next.token = encryptSecret(patch.token.trim());
+  if (typeof patch?.auto === "boolean") next.auto = patch.auto;
+  if (patch?.everyMin !== undefined) next.everyMin = lwEvery(patch.everyMin);
+  if (patch?.lowAt !== undefined) next.lowAt = lwLowAt(patch.lowAt);
+  if (patch?.clear) {
+    next.appId = ""; next.secret = ""; next.token = "";
+    try { fs.rmSync(lwStockFile, { force: true }); } catch { /* nothing kept */ } // another account's numbers must not stay on screen
+  }
+  try { fs.writeFileSync(lwFile, JSON.stringify(next, null, 2)); } catch (e) { console.error("Failed to save Linnworks settings:", e); }
+  return publicLw();
+}
+function lwClient(override) {
+  const cfg = loadLw();
+  return new LinnworksClient({
+    appId: override?.appId?.trim() || cfg.appId,
+    appSecret: override?.appSecret?.trim() || decryptSecret(cfg.secret),
+    token: override?.token?.trim() || decryptSecret(cfg.token),
+  });
+}
+async function testLw(override, skus) {
+  try {
+    const r = await lwClient(override).testConnection(Array.isArray(skus) ? skus : []);
+    return { ok: true, asked: r.asked, found: r.found };
+  } catch (e) {
+    return { error: e.message || String(e) };
+  }
+}
+function loadLwStock() {
+  try { const d = JSON.parse(fs.readFileSync(lwStockFile, "utf8")); if (d && d.bySku && typeof d.bySku === "object") return d; } catch { /* none kept */ }
+  return { at: 0, bySku: {}, missing: [], error: null, errorAt: null };
+}
+// Stock for the given Linnworks SKUs. A failed read keeps the last good numbers and records why.
+function refreshLwStock(skus) {
+  if (lwRunning) return lwRunning;
+  lwRunning = (async () => {
+    const prev = loadLwStock();
+    try {
+      const r = await lwClient().stock(skus);
+      const data = { at: Date.now(), bySku: r.bySku, missing: r.missing, error: null, errorAt: null };
+      try { fs.writeFileSync(lwStockFile, JSON.stringify(data)); } catch (e) { console.error("Failed to save Linnworks stock:", e); }
+      try { fs.writeFileSync(path.join(app.getPath("userData"), "linnworks-debug.json"), JSON.stringify({ at: new Date().toISOString(), version: app.getVersion(), counts: { asked: skus.length, found: Object.keys(r.bySku).length, missing: r.missing.length }, raw: r.raw }, null, 2)); } catch { /* best effort */ }
+      return { ok: true, ...data };
+    } catch (e) {
+      const data = { ...prev, error: e.message || String(e), errorAt: Date.now() };
+      try { fs.writeFileSync(lwStockFile, JSON.stringify(data)); } catch { /* keep going */ }
+      return { ...data, ok: false };
+    } finally {
+      lwRunning = null;
+    }
+  })();
+  return lwRunning;
+}
+
 // ---- Amazon (Market tab) ---------------------------------------------------
 // A second hidden view reads amazon.com product pages for the Amazon listings
 // linked to a SKU: buy box price, Prime, seller, other-offer count. A robot
@@ -2188,6 +2269,8 @@ app.whenReady().then(() => {
   bbxFile = path.join(app.getPath("userData"), "buybox.json");
   incFile = path.join(app.getPath("userData"), "incentives.json");
   rprFile = path.join(app.getPath("userData"), "repricer.json");
+  lwFile = path.join(app.getPath("userData"), "linnworks.json");
+  lwStockFile = path.join(app.getPath("userData"), "linnworks-stock.json");
   const savedZoom = loadUi().paneZoom;
   if (Number.isFinite(savedZoom)) paneZoom = Math.min(1.5, Math.max(0.4, savedZoom));
 
@@ -2246,6 +2329,11 @@ app.whenReady().then(() => {
   ipcMain.handle("api:test", (_e, override) => testApi(override));
   ipcMain.handle("api:openKeys", () => shell.openExternal("https://developer.walmart.com/account/generate-key"));
   ipcMain.handle("api:openDocs", () => shell.openExternal("https://developer.walmart.com/us-marketplace/reference/pricinginsights"));
+  ipcMain.handle("stk:get", () => ({ settings: publicLw(), stock: loadLwStock(), running: !!lwRunning }));
+  ipcMain.handle("stk:save", (_e, patch) => saveLw(patch));
+  ipcMain.handle("stk:test", (_e, override, skus) => testLw(override, skus));
+  ipcMain.handle("stk:refresh", (_e, skus) => refreshLwStock(Array.isArray(skus) ? skus.map((x) => String(x ?? "")).slice(0, 5000) : []));
+  ipcMain.handle("stk:openGuide", () => shell.openExternal("https://apidocs.linnworks.net/docs/system-integration-setup"));
   ipcMain.handle("listing:zoom", (_e, dir) => paneZoomBy(dir));
   ipcMain.on("ui:frame", (_e, dark) => { frameDark = !!dark; applyFrame(); });
   ipcMain.handle("listing:openExternal", (_e, itemId) =>

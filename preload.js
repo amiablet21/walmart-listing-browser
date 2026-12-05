@@ -52,6 +52,12 @@ contextBridge.exposeInMainWorld("api", {
   onCompProgress: (cb) => ipcRenderer.on("comp:progress", (_e, p) => cb(p)),
   bbxOpenExportFolder: () => ipcRenderer.invoke("bbx:openExportFolder"),
   importLinnworks: () => ipcRenderer.invoke("market:importLinnworks"),
+  // Stock from Linnworks (the Stock box on a listing and the Stock column)
+  stockGet: () => ipcRenderer.invoke("stk:get"),
+  stockSave: (patch) => ipcRenderer.invoke("stk:save", patch),
+  stockTest: (override, skus) => ipcRenderer.invoke("stk:test", override, skus),
+  stockRefresh: (skus) => ipcRenderer.invoke("stk:refresh", skus),
+  stockOpenGuide: () => ipcRenderer.invoke("stk:openGuide"),
   onApiProgress: (cb) => ipcRenderer.on("api:progress", (_e, p) => cb(p)),
   getApiSettings: () => ipcRenderer.invoke("api:getSettings"),
   saveApiSettings: (patch) => ipcRenderer.invoke("api:saveSettings", patch),
