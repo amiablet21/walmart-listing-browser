@@ -358,7 +358,7 @@
           <button id="mAmzHide">Close Amazon page</button>
         </div>
         <div class="wb-table" id="mTableWrap">
-          <div class="wb-row wb-th"><span></span><span>SKU</span><span class="n">Yours</span><span class="n">Buy box</span><span class="gp">Gap</span><span class="hd">Held by</span><span class="n">Margin</span></div>
+          <div class="wb-row wb-th"><span></span><span>SKU</span><span class="n">Yours</span><span class="n">Buy box</span><span class="gp">Gap</span><span class="hd">Held by</span><span class="n">Margin</span><span class="n st" title="Available stock in Linnworks">Stock</span></div>
           <div id="mTbody"></div>
         </div>
         <!-- the activity log: every push, scan and import, newest first; collapses to one line -->
@@ -549,6 +549,49 @@
   </div>
 
   <!-- Buy box check: schedule, screenshots, results file -->
+  <!-- Linnworks API keys: how much stock there is for each SKU (the Stock box and column on the Market tab) -->
+  <div id="stkModal" class="modal-overlay hidden">
+    <div class="modal api-card" role="dialog" aria-labelledby="stkTitle">
+      <div class="api-head">
+        <h2 id="stkTitle">Linnworks API</h2>
+        <span id="stkState" class="api-state off">Not connected</span>
+      </div>
+      <p class="api-sub">Used to show how much stock you have for each SKU. Read-only: nothing in Linnworks is changed. <button id="stkGuide" class="linkish" type="button">Where to get these</button></p>
+      <p id="stkMsg" class="api-msg hidden"></p>
+      <label class="api-field">
+        <span>Application ID</span>
+        <input id="stkAppId" type="text" autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="api-field">
+        <span>Application Secret</span>
+        <span class="api-secret">
+          <input id="stkSecret" type="password" autocomplete="off" spellcheck="false" />
+          <button type="button" class="api-eye" data-eye="stkSecret" title="Show the secret" aria-label="Show the secret">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </span>
+      </label>
+      <label class="api-field">
+        <span>Token</span>
+        <span class="api-secret">
+          <input id="stkToken" type="password" autocomplete="off" spellcheck="false" />
+          <button type="button" class="api-eye" data-eye="stkToken" title="Show the token" aria-label="Show the token">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </span>
+      </label>
+      <label class="api-sandbox stk-line"><input id="stkAuto" type="checkbox" /> Read stock again every <input id="stkEvery" class="stk-num" type="number" min="5" max="240" step="5" aria-label="Minutes between reads" /> minutes while the app is open</label>
+      <label class="api-sandbox stk-line">Call a SKU low at <input id="stkLowAt" class="stk-num" type="number" min="0" max="9999" step="1" aria-label="Low stock at this many or fewer" /> or fewer available <span class="stk-hint">(0: only its Minimum level in Linnworks)</span></label>
+      <div class="api-actions">
+        <button id="stkTest" type="button">Test</button>
+        <span id="stkTestState" class="api-test-state"></span>
+        <button id="stkRemove" class="linkish hidden" type="button">Remove keys</button>
+        <button id="stkCancel">Cancel</button>
+        <button id="stkSave" class="primary">Save</button>
+      </div>
+    </div>
+  </div>
+
   <div id="bbxModal" class="modal-overlay hidden">
     <div class="modal set-card" role="dialog" aria-labelledby="bbxTitle">
       <div class="set-head">
@@ -586,6 +629,14 @@
         </div>
         <button id="incKeys" class="set-mini" type="button">API keys…</button>
         <button id="incRefresh" class="set-mini" type="button">Refresh</button>
+      </div>
+      <div class="set-row">
+        <div class="set-text">
+          <b>Linnworks stock</b>
+          <span id="stkRowState">Shows how much stock you have for each SKU. Needs your Linnworks API keys.</span>
+        </div>
+        <button id="stkKeys" class="set-mini" type="button">API keys…</button>
+        <button id="stkRefresh" class="set-mini" type="button">Refresh</button>
       </div>
       <p id="bbxStatus" class="status"></p>
       <div class="set-foot">

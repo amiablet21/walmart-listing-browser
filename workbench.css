@@ -69,6 +69,7 @@ body.wb.comp-mode #market#market#market > .wb-main { display: none; }
 /* a running scan: the ring around its dot, the light along its bar, a result landing */
 @keyframes wb-ping { from { transform: scale(1); opacity: .7; } 80%, to { transform: scale(2.8); opacity: 0; } }
 @keyframes wb-beam { from { transform: translateX(-68%); } to { transform: translateX(68%); } }
+@keyframes wb-ping-dot { from { opacity: 1; } to { opacity: .3; } }
 @keyframes wb-flash { from { background-color: color-mix(in srgb, var(--wb-acc-text) 20%, transparent); } }
 
 body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
@@ -384,6 +385,40 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & #mPanel .m-notes textarea:focus { box-shadow: none; }
   & #mPanel .m-store { margin-top: 10px; }
 
+  /* Stock from Linnworks, under Sellers: the number you can sell now, then what it is made of
+     (picked from docs/preview/linnworks-stock.png) */
+  & .d-stk:is(.wbx, .wbx *) { order: 1; }
+  & #mPanel .d-stk:empty { display: none; }
+  & #mPanel button.d-stk-src { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font-size: 12px; color: var(--wb-mut); cursor: pointer; }
+  & #mPanel button.d-stk-src:hover { color: var(--wb-text); }
+  & #mPanel .d-stk-src .dot { width: 6px; height: 6px; border-radius: 50% !important; background: var(--wb-green); }
+  & #mPanel .d-stk-src .dot.off { background: var(--wb-dim); }
+  & #mPanel .d-stk-src .dot.bad { background: var(--wb-red); }
+  & #mPanel .d-stk-src .dot.busy { background: var(--wb-acc); animation: wb-ping-dot 1s ease-in-out infinite alternate; }
+  & #mPanel .d-stk-top { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px 7px; }
+  & #mPanel .d-stk-top b.v { font-size: 20px; font-weight: 600; line-height: 1.2; color: var(--wb-text); }
+  & #mPanel .d-stk-top b.v.warn { color: var(--wb-amber); }
+  & #mPanel .d-stk-top b.v.bad { color: var(--wb-red); }
+  & #mPanel .d-stk-top small { font-size: 12px; color: var(--wb-mut); }
+  & #mPanel .d-stk-top .d-pf-tag { margin-left: auto; align-self: center; }
+  & #mPanel .d-stk-nums { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--wb-line); }
+  & #mPanel .d-stk-nums > span { display: block; min-width: 0; padding: 6px 12px 7px; border-left: 1px solid var(--wb-line); }
+  & #mPanel .d-stk-nums > span:first-child { border-left: 0; }
+  & #mPanel .d-stk-nums small { display: block; font-size: 12px; color: var(--wb-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & #mPanel .d-stk-nums b { font: 400 13px var(--wb-mono); color: var(--wb-text); }
+  & #mPanel .d-stk-nums b.z { color: var(--wb-dim); }
+  & #mPanel .d-stk-loc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 6px 12px 7px; border-top: 1px solid var(--wb-line); font-size: 12px; color: var(--wb-mut); }
+  & #mPanel .d-stk-loc b { margin-left: 6px; font: 400 12.5px var(--wb-mono); color: var(--wb-text); }
+  & #mPanel .d-stk-loc.via > a, & #mPanel .d-stk-loc.via > .d-stk-pick { margin-left: auto; }
+  & #mPanel .d-stk-none { padding: 9px 12px; font-size: 12.5px; color: var(--wb-mut); overflow-wrap: anywhere; }
+  & #mPanel .d-stk-none b { font: 400 12.5px var(--wb-mono); color: var(--wb-text); }
+  & #mPanel .d-stk a { color: var(--wb-acc-text); }
+  & #mPanel .d-stk-pick { display: inline-flex; align-items: center; gap: 6px; }
+  & #mPanel .d-stk-none .d-stk-pick { display: flex; margin-top: 6px; }
+  & #mPanel .d-stk-pick input { flex: 1 1 auto; min-width: 0; width: 150px; padding: 3px 2px; border: 0; border-bottom: 1px solid var(--wb-under); background: none; outline: 0; color: var(--wb-text); font: 12.5px var(--wb-mono); }
+  & #mPanel .d-stk-pick input:focus { border-bottom-color: var(--wb-acc); box-shadow: 0 1px 0 var(--wb-acc); }
+  & #mPanel .d-stk-pick button { padding: 3px 10px; border: 1px solid var(--wb-line); border-radius: 6px !important; background: var(--wb-card); color: var(--wb-text); font-size: 12px; cursor: pointer; }
+
   /* the three buttons at the foot of the listing: always in reach */
   & .d-actions:is(.wbx, .wbx *) { position: sticky; bottom: 0; display: flex; gap: 10px; margin: auto -18px 0; padding: 12px 18px; background: var(--wb-pane); border-top: 1px solid var(--wb-line); }
   & .d-actions:is(.wbx, .wbx *) button { flex: 1; padding: 8px; border: 1px solid var(--wb-line); border-radius: 6px !important; background: var(--wb-card); color: var(--wb-text); white-space: nowrap; }
@@ -419,14 +454,24 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & #detailBar .detail-actions button:hover:not(:disabled) { background: var(--wb-soft); color: var(--wb-text); }
   & #detailBar .detail-actions button:disabled { opacity: .35; }
 
+  /* Stock (available in Linnworks) is the last column, there once Linnworks is connected */
+  & .wb-row:is(.wbx, .wbx *) .st { display: none; }
+  & .has-stk .wb-row:is(.wbx, .wbx *) { grid-template-columns: 30px minmax(0, 1fr) 84px 84px 132px minmax(90px, 170px) 74px 62px; }
+  & .has-stk .wb-row:is(.wbx, .wbx *) .st { display: block; }
+  & .wb-row:is(.wbx, .wbx *) .st.warn { color: var(--wb-amber); }
+  & .wb-row:is(.wbx, .wbx *) .st.bad { color: var(--wb-red); }
+  & .wb-row:is(.wbx, .wbx *) .st.x { color: var(--wb-dim); }
+
   /* a narrower window: the table gives up "Held by", then "Yours" */
   & .wb-mid:is(.wbx, .wbx *) { container-type: inline-size; }
   @container (max-width: 700px) {
     & .wb-row:is(.wbx, .wbx *) { grid-template-columns: 30px minmax(0, 1fr) 78px 78px 122px 70px; }
+    & .has-stk .wb-row:is(.wbx, .wbx *) { grid-template-columns: 30px minmax(0, 1fr) 78px 78px 122px 70px 56px; }
     & .wb-row:is(.wbx, .wbx *) .hd { display: none; }
   }
   @container (max-width: 540px) {
     & .wb-row:is(.wbx, .wbx *) { grid-template-columns: 26px minmax(0, 1fr) 74px 112px 62px; }
+    & .has-stk .wb-row:is(.wbx, .wbx *) { grid-template-columns: 26px minmax(0, 1fr) 74px 112px 62px 46px; }
     & .wb-row:is(.wbx, .wbx *) > :nth-child(3) { display: none; }
   }
   & .m-wf-line:is(.wbx, .wbx *) { display: none; } /* the Incentive part of the panel says it */
@@ -719,7 +764,11 @@ body.wb .modal-overlay:not(#_#_) {
   & .modal .api-test-state.error { color: var(--wb-red); font-weight: 600; white-space: normal; }
   & .modal .api-actions .linkish { margin-left: auto; font-size: 12px; color: var(--wb-red); }
   & .modal .api-actions .linkish + button { margin-left: 4px; }
-  & .modal .api-actions #apiRemove.hidden + #apiCancel { margin-left: auto; }
+  & .modal .api-actions :is(#apiRemove, #stkRemove).hidden + button { margin-left: auto; }
+  & .modal .stk-line { flex-wrap: wrap; gap: 4px 6px; cursor: default; }
+  & .modal .stk-line + .stk-line { margin-top: 10px; }
+  & .modal .stk-line input.stk-num { display: inline-block; width: 52px; height: 26px; text-align: center; font-family: var(--wb-mono); font-size: 12.5px; }
+  & .modal .stk-line .stk-hint { color: var(--wb-dim); }
   & .modal .raise-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
   & .modal :is(.raise-label, .raise-hint, .raise-example, .raise-and) { font-size: 12.5px; color: var(--wb-mut); }
   & .modal .raise-row { display: flex; align-items: center; gap: 8px; }

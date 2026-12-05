@@ -253,6 +253,149 @@ function mergeGroupAmz() {
   }
 }
 
+// ---- stock from Linnworks ---------------------------------------------------------
+// How many units Linnworks holds for a row, read through the Linnworks API (main
+// process, read-only). Stock lives on the Linnworks SKU: a row is looked up by the
+// Linnworks SKU its Walmart SKU is mapped to (the mapping above), or by its own SKU
+// where there is no mapping, so Walmart SKUs that are one Linnworks item show one
+// shared number. "Available" is Linnworks' figure: the stock level less open orders.
+let stk = { settings: { appId: "", hasSecret: false, hasToken: false, auto: true, everyMin: 15, lowAt: 0 },
+  at: 0, bySku: new Map(), missing: new Set(), error: null, errorAt: null, running: false, askedAt: 0 };
+const stkReady = () => !!(stk.settings.appId && stk.settings.hasSecret && stk.settings.hasToken);
+const stkSkuOf = (it) => String(lwOf(it) || it?.sku || "").trim(); // the Linnworks SKU a row's stock is read by
+function setStock(d) {
+  stk = { ...stk, at: d?.at || 0, bySku: new Map(Object.entries(d?.bySku || {})), missing: new Set(Array.isArray(d?.missing) ? d.missing : []), error: d?.error || null, errorAt: d?.errorAt || null };
+}
+// What is known of a row's stock: null (Linnworks isn't connected), { state: "none" } (not read
+// yet), { state: "missing" } (no Linnworks item has that SKU), or { state: "ok" } with the numbers.
+// Low is at or under the item's Minimum level in Linnworks, or the number set in the Linnworks box.
+function stkOf(it) {
+  if (!stkReady()) return null;
+  const sku = stkSkuOf(it), k = sku.toLowerCase();
+  const s = k ? stk.bySku.get(k) : null;
+  if (s) return { state: "ok", sku, ...s, low: s.available > 0 && s.available <= Math.max(stk.settings.lowAt || 0, s.minimum || 0) };
+  return { state: !k || stk.missing.has(k) ? "missing" : "none", sku };
+}
+// The list's Stock cell: available stock, amber when low, red at nothing, a dash when Linnworks has no such SKU.
+function stkCell(it) {
+  const sk = stkOf(it);
+  if (!sk) return `<span class="n st x"></span>`;
+  if (sk.state !== "ok") return `<span class="n st x" title="${sk.state === "missing" ? "No Linnworks item has this SKU" : "Not read from Linnworks yet"}">${sk.state === "missing" ? "—" : "·"}</span>`;
+  const via = sk.sku.toLowerCase() !== String(it.sku ?? "").trim().toLowerCase() ? ` (${esc(sk.sku)})` : "";
+  return `<span class="n st ${sk.available <= 0 ? "bad" : sk.low ? "warn" : ""}" title="Available in Linnworks${via} · stock level ${sk.level} · in open orders ${sk.inOrders} · due ${sk.due}">${sk.available}</span>`;
+}
+// Fresh numbers into the list as it stands, for when the listing's boxes must be left alone (a value is being typed).
+function renderStkCells() {
+  document.querySelectorAll("#mTbody .wb-row[data-i]").forEach((tr) => {
+    const it = items[Number(tr.dataset.i)], old = tr.querySelector(".st");
+    if (it && old) old.outerHTML = stkCell(it);
+  });
+}
+// the stock failed to read since the last good numbers
+const stkStale = () => !!stk.error && (stk.errorAt || 0) >= stk.at;
+const stkAgo = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : when(t); };
+const stkSkus = () => { const seen = new Set(), out = []; for (const it of items) { const s = idOf(it) ? stkSkuOf(it) : ""; if (s && !seen.has(s.toLowerCase())) { seen.add(s.toLowerCase()); out.push(s); } } return out; };
+let stkRefreshing = null;
+function refreshStock() {
+  if (stkRefreshing) return stkRefreshing;
+  if (!stkReady()) return Promise.resolve({ ok: false, error: "Add your Linnworks keys first." });
+  const skus = stkSkus();
+  if (!skus.length) return Promise.resolve({ ok: false, error: "There are no SKUs to look up yet." });
+  stk.running = true; stk.askedAt = Date.now();
+  renderStkState(); renderStkCard();
+  stkRefreshing = window.api.stockRefresh(skus).catch((e) => ({ ok: false, error: String(e?.message || e) })).then((d) => {
+    stkRefreshing = null;
+    stk.running = false;
+    if (d && d.bySku) setStock(d); else { stk.error = d?.error || "Linnworks couldn't be read."; stk.errorAt = Date.now(); }
+    renderStkState();
+    // a read that ends while a value is being typed on the listing leaves its boxes (and the caret) alone
+    if (inMarket() && rpTyping()) renderStkCells(); else renderMarket();
+    renderStkCard();
+    return d;
+  });
+  return stkRefreshing;
+}
+// Read again on the schedule set in the Linnworks box, and soon after a row turns up that the
+// last read didn't ask about (a new SKU, a new mapping). After a failed read the wait is longer.
+setInterval(() => {
+  if ($("mStkCard") && !stk.running) renderStkCard(); // keeps "5 min ago" true
+  if (!stkReady() || stk.running || document.hidden) return;
+  const age = Date.now() - Math.max(stk.at, stk.errorAt || 0, stk.askedAt);
+  const unknown = items.some((it) => idOf(it) && stkOf(it)?.state === "none");
+  if ((stk.settings.auto && age > stk.settings.everyMin * 60000) || (unknown && age > (stkStale() ? 5 : 1) * 60000)) refreshStock();
+}, 30000);
+// the line in Scan settings
+function renderStkState() {
+  const el = $("stkRowState");
+  if (!el) return;
+  const rows = items.filter(idOf), found = rows.filter((it) => stkOf(it)?.state === "ok").length;
+  el.textContent = stk.running ? "Reading Linnworks…"
+    : !stkReady() ? "Shows how much stock you have for each SKU. Needs your Linnworks API keys."
+    : stkStale() ? `Couldn't read Linnworks${stk.at ? ` (showing the numbers from ${when(stk.at)})` : ""}: ${stk.error}`
+    : stk.at ? `${found} of ${rows.length} listings found in Linnworks · read ${when(stk.at)}${stk.settings.auto ? ` · again every ${stk.settings.everyMin} min` : ""}`
+    : "Not read yet.";
+  el.classList.toggle("m-warn", !stk.running && stkReady() && stkStale());
+  $("stkRefresh").disabled = stk.running || !stkReady();
+}
+// A Linnworks SKU typed for a Walmart SKU that no Linnworks item answered to. It is kept with
+// the imported mapping (and apart from it, so a later import that doesn't cover the SKU keeps it).
+let lwPick = {};
+try { lwPick = JSON.parse(localStorage.getItem("lwPick") || "{}") || {}; } catch { lwPick = {}; }
+function pickLwSku(it, typed) {
+  const k = String(it?.sku ?? "").trim().toLowerCase(), v = String(typed ?? "").trim();
+  if (!k) return;
+  if (v && v.toLowerCase() !== k) { lwPick[k] = v; lwMap[k] = v; } else { delete lwPick[k]; delete lwMap[k]; }
+  localStorage.setItem("lwPick", JSON.stringify(lwPick));
+  localStorage.setItem("lwMap", JSON.stringify(lwMap));
+  mergeGroupAmz();
+  saveQuiet();
+}
+// The Stock box on a listing (under Sellers).
+let stkPickRow = -1, stkPickDraft = ""; // the row whose "which Linnworks SKU is this" line is open, and what is typed there
+function renderStkCard() {
+  const box = $("mStkCard");
+  if (!box) return;
+  const it = items[mSelected];
+  if (!it) { box.innerHTML = ""; return; }
+  const stkPicking = stkPickRow === mSelected;
+  if (stkPicking && box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return; // a SKU is being typed
+  const s = stkOf(it);
+  const src = !stkReady() ? `<i class="dot off"></i>Linnworks not connected`
+    : stk.running ? `<i class="dot busy"></i>Reading Linnworks…`
+    : stkStale() ? `<i class="dot bad"></i>${stk.at ? `Couldn't refresh · from ${when(stk.at)}` : "Couldn't read Linnworks"}`
+    : stk.at ? `<i class="dot"></i>Linnworks · ${stkAgo(stk.at)}` : `<i class="dot off"></i>Linnworks · not read yet`;
+  const srcTip = !stkReady() ? "Add your Linnworks keys" : stkStale() ? `${stk.error} Click to try again.` : "Read Linnworks again now";
+  const pickRow = (label) => stkPicking
+    ? `<span class="d-stk-pick"><input id="mStkPickIn" type="text" value="${esc(stkPickDraft)}" placeholder="Linnworks SKU" aria-label="Linnworks SKU for this listing" spellcheck="false" /><button type="button" id="mStkPickSave">Save</button><button type="button" id="mStkPickCancel">Cancel</button></span>`
+    : `<a href="#" id="mStkPick">${label}</a>`;
+  let body;
+  if (!s) body = `<div class="d-stk-none">Add your Linnworks keys under <a href="#" id="mStkKeys">Settings</a> to see stock here.</div>`;
+  else if (s.state === "none") body = `<div class="d-stk-none">${stk.running ? "Reading…" : stkStale() ? esc(stk.error) : "Not read yet."}</div>`;
+  else if (s.state === "missing") body = `<div class="d-stk-none">${s.sku ? `No Linnworks item has the SKU <b>${esc(s.sku)}</b>.` : "This row has no SKU."} ${it.sku ? pickRow("Pick the item…") : ""}</div>`;
+  else {
+    const kind = s.available <= 0 ? "bad" : s.low ? "warn" : "ok";
+    const z = (n) => `<b${n ? "" : ' class="z"'}>${n}</b>`;
+    const viaOther = s.sku.toLowerCase() !== String(it.sku ?? "").trim().toLowerCase();
+    body = `<div class="d-stk-top"><b class="v ${kind === "ok" ? "" : kind}">${s.available}</b><small>available</small><span class="d-pf-tag ${kind}">${kind === "bad" ? "Out of stock" : kind === "warn" ? "Low" : "In stock"}</span></div>
+      <div class="d-stk-nums"><span><small>Stock level</small>${z(s.level)}</span><span><small>In open orders</small>${z(s.inOrders)}</span><span><small>Due</small>${z(s.due)}</span></div>
+      ${s.locations.length > 1 ? `<div class="d-stk-loc">${s.locations.map((l) => `<span title="Stock level ${l.level} · in open orders ${l.inOrders} · due ${l.due}">${esc(l.name)}<b>${l.available}</b></span>`).join("")}</div>` : ""}
+      ${viaOther || stkPicking ? `<div class="d-stk-loc via"><span>Linnworks SKU<b>${esc(s.sku)}</b></span>${pickRow("change")}</div>` : ""}`;
+  }
+  box.innerHTML = `<div class="d-card-head"><h4>Stock</h4><button type="button" class="d-stk-src" id="mStkSrc" title="${esc(srcTip)}">${src}</button></div>${body}`;
+  $("mStkSrc").addEventListener("click", () => { if (stkReady()) refreshStock(); else openStkModal(); });
+  $("mStkKeys")?.addEventListener("click", (e) => { e.preventDefault(); openStkModal(); });
+  $("mStkPick")?.addEventListener("click", (e) => { e.preventDefault(); stkPickRow = mSelected; stkPickDraft = lwOf(it) || ""; renderStkCard(); setTimeout(() => { $("mStkPickIn")?.focus(); $("mStkPickIn")?.select(); }, 20); });
+  $("mStkPickIn")?.addEventListener("input", (e) => { stkPickDraft = e.target.value; });
+  const done = (save) => {
+    const typed = $("mStkPickIn")?.value ?? stkPickDraft;
+    stkPickRow = -1;
+    if (save) { pickLwSku(it, typed); renderMarket(); renderStkCard(); refreshStock(); } else renderStkCard();
+  };
+  $("mStkPickSave")?.addEventListener("click", () => done(true));
+  $("mStkPickCancel")?.addEventListener("click", () => done(false));
+  $("mStkPickIn")?.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") done(true); else if (e.key === "Escape") done(false); });
+}
+
 // ---- per-row facts -------------------------------------------------------------
 // Amazon is switched off (asked for on 2026-11-30: "remove amazon from all the views"): no
 // Amazon box on a listing, no Amazon step in a scan, no Amazon part in the end-of-scan
@@ -432,6 +575,7 @@ let mOrder = []; // the listings as the list shows them, top to bottom
 function renderMarketNow() {
   const tb = $("mTbody");
   tb.innerHTML = "";
+  $("mTableWrap").classList.toggle("has-stk", stkReady());
   const rows = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
   mOrder = rows;
   if (mSelected < 0 || !items[mSelected]) mSelected = rows[0] ?? -1;
@@ -488,7 +632,8 @@ function renderMarketNow() {
     const mk = pf.margin == null ? "x" : pf.profit < 0 ? "bad" : pf.margin < MIN_MARGIN_PCT ? "warn" : "ok";
     const mt = pf.margin == null ? "—" : `${pf.margin < 0 ? "−" : ""}${Math.abs(pf.margin).toFixed(1)}%`;
     const mTitle = pf.price == null ? "" : pf.margin == null ? "Type a cost in the Profit box to see your margin" : pf.at === "match" ? `Your margin if you match the buy box (${fmt(pf.price)})` : `Your margin at ${fmt(pf.price)}`;
-    tr.innerHTML = `<span class="d ${dot}"></span><span class="sku"><b>${esc(f.it.sku || f.it.itemId)}</b>${tags}</span><span class="n">${x.yours != null ? money(x.yours) : "—"}</span><span class="n">${f.bb ? money(f.bb.price) : "—"}</span>${gapHtml}<span class="hd">${held}</span><span class="n mg ${mk}" title="${esc(mTitle)}">${mt}</span>`;
+    const stCell = stkCell(f.it);
+    tr.innerHTML = `<span class="d ${dot}"></span><span class="sku"><b>${esc(f.it.sku || f.it.itemId)}</b>${tags}</span><span class="n">${x.yours != null ? money(x.yours) : "—"}</span><span class="n">${f.bb ? money(f.bb.price) : "—"}</span>${gapHtml}<span class="hd">${held}</span><span class="n mg ${mk}" title="${esc(mTitle)}">${mt}</span>${stCell}`;
     tr.addEventListener("click", () => {
       mSelected = i;
       mEditing = null;
@@ -865,6 +1010,7 @@ function renderPanel() {
           <div class="d-card-head"><h4>Sellers</h4>${f.oos ? `<span class="m-st n">Out of stock</span>` : ""}<span class="m-muted">${f.sellers.length ? `${f.sellers.length} seller${f.sellers.length === 1 ? "" : "s"}` : ""}</span></div>
           ${sellBody}${sellersNote}${raiseHtml}
         </div>
+        <div class="m-card d-stk" id="mStkCard"></div>
         ${AMAZON_ON ? `<div class="m-card d-amz">
           <div class="d-card-head"><h4>Amazon</h4><span class="m-muted">${list.length ? `${list.length} listing${list.length === 1 ? "" : "s"} linked` : "no listings linked"}${sibs.length ? ` · shared by ${sibs.length + 1} Walmart SKUs` : ""}</span></div>
           ${amzHtml}
@@ -894,6 +1040,7 @@ function renderPanel() {
     </div>`;
   renderRpCard();
   renderPfCard();
+  renderStkCard();
   // wiring
   const note = p.querySelector("#mNote");
   let noteTimer = null;
@@ -1691,6 +1838,7 @@ function renderBbxModal() {
   $("bbxExportPath").textContent = parts.length > 4 ? "…" + (full.includes("\\") ? "\\" : "/") + parts.slice(-3).join(full.includes("\\") ? "\\" : "/") : full;
   $("bbxExportPath").title = full;
   renderIncState();
+  renderStkState();
 }
 function fillBbxForm() {
   const st = bbx.settings;
@@ -1741,8 +1889,11 @@ $("bbxFolderReset").addEventListener("click", async () => { bbx.settings = await
     }
   } catch { /* defaults */ }
   try { setIncentives(await window.api.incentivesGet()); } catch { /* none stored */ }
+  try { const g = await window.api.stockGet(); if (g?.settings) stk.settings = { ...stk.settings, ...g.settings }; setStock(g?.stock); } catch { /* none stored */ }
   bbxLoaded = true;
   renderMarket();
+  // stock is read again shortly after launch (the numbers kept from last time show meanwhile)
+  setTimeout(() => { if (stkReady() && Date.now() - stk.at > 2 * 60000) refreshStock(); }, 4000);
   // a list older than half an hour is read again shortly after launch
   setTimeout(async () => { await refreshApiSettings(); if (keysReady() && Date.now() - wf.at > 30 * 60000) refreshIncentives(); }, 6000);
 })();
@@ -1839,6 +1990,84 @@ $("apiRemove").addEventListener("click", async () => {
 });
 [$("apiClientId"), $("apiSecret")].forEach((el) => el.addEventListener("keydown", (e) => { if (e.key === "Enter") $("apiSave").click(); }));
 refreshApiSettings();
+
+// ---- Linnworks API keys (settings dialog) ---------------------------------------------------
+// Reached from Scan settings and from the Stock box on a listing. The secret and the token are
+// never shown again once saved: a blank box means "keep the one already stored".
+function openStkModal(message, isError) {
+  const st = stk.settings;
+  const msg = $("stkMsg");
+  msg.textContent = message || "";
+  msg.className = "api-msg" + (isError ? " error" : "") + (message ? "" : " hidden");
+  $("stkState").textContent = stkReady() ? "Keys saved" : "Not connected";
+  $("stkState").className = "api-state " + (stkReady() ? "on" : "off");
+  $("stkAppId").value = st.appId || "";
+  for (const [id, has, name] of [["stkSecret", st.hasSecret, "Application Secret"], ["stkToken", st.hasToken, "Token"]]) {
+    $(id).value = "";
+    $(id).type = "password";
+    $(id).placeholder = has ? "Saved — leave blank to keep it" : name;
+  }
+  document.querySelectorAll("#stkModal .api-eye").forEach((b) => b.classList.remove("on"));
+  $("stkAuto").checked = st.auto !== false;
+  $("stkEvery").value = String(st.everyMin ?? 15);
+  $("stkLowAt").value = String(st.lowAt ?? 0);
+  $("stkTestState").textContent = "";
+  $("stkTestState").className = "api-test-state";
+  $("stkRemove").classList.toggle("hidden", !(st.appId || st.hasSecret || st.hasToken));
+  window.api.hideListing();
+  hideAmazonPage();
+  $("stkModal").classList.remove("hidden");
+  setTimeout(() => $(!st.appId ? "stkAppId" : !st.hasSecret ? "stkSecret" : !st.hasToken ? "stkToken" : "stkAppId").focus(), 30);
+}
+function closeStkModal() { $("stkModal").classList.add("hidden"); }
+const stkFormValues = () => ({ appId: $("stkAppId").value.trim(), appSecret: $("stkSecret").value.trim(), token: $("stkToken").value.trim(),
+  auto: $("stkAuto").checked, everyMin: Number($("stkEvery").value), lowAt: Number($("stkLowAt").value) });
+// which of the three keys is still missing, in words ("" when none is)
+function stkFormMissing(v) {
+  const need = [!v.appId && "the Application ID", !v.appSecret && !stk.settings.hasSecret && "the Application Secret", !v.token && !stk.settings.hasToken && "the Token"].filter(Boolean);
+  return need.length ? `Enter ${need.join(need.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1")} first.` : "";
+}
+const stkSay = (text, kind) => { $("stkTestState").textContent = text; $("stkTestState").className = "api-test-state" + (kind ? " " + kind : ""); };
+document.querySelectorAll("#stkModal .api-eye").forEach((b) => b.addEventListener("click", () => {
+  const f = $(b.dataset.eye);
+  const show = f.type === "password";
+  f.type = show ? "text" : "password";
+  b.classList.toggle("on", show);
+  f.focus();
+}));
+$("stkKeys").addEventListener("click", () => { closeBbxModal(); openStkModal(stkReady() && stkStale() ? `The last read of Linnworks failed: ${stk.error}` : "", stkReady() && stkStale()); });
+$("stkRefresh").addEventListener("click", () => refreshStock());
+$("stkCancel").addEventListener("click", closeStkModal);
+$("stkModal").addEventListener("click", (e) => { if (e.target.id === "stkModal") closeStkModal(); });
+$("stkModal").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeStkModal(); });
+$("stkGuide").addEventListener("click", () => window.api.stockOpenGuide());
+$("stkTest").addEventListener("click", async () => {
+  const v = stkFormValues(), need = stkFormMissing(v);
+  if (need) { stkSay(need, "error"); return; }
+  stkSay("Connecting to Linnworks…");
+  $("stkTest").disabled = true;
+  const res = await window.api.stockTest(v, stkSkus()).catch((e) => ({ error: String(e?.message || e) }));
+  $("stkTest").disabled = false;
+  stkSay(res?.ok ? (res.asked ? `Connected ✓ — ${res.found} of ${res.asked} SKUs found.` : "Connected ✓") : (res?.error || "Connection failed."), res?.ok ? "ok" : "error");
+});
+$("stkSave").addEventListener("click", async () => {
+  const v = stkFormValues(), need = stkFormMissing(v);
+  if (need) { stkSay(need, "error"); $(!v.appId ? "stkAppId" : !v.appSecret && !stk.settings.hasSecret ? "stkSecret" : "stkToken").focus(); return; }
+  if (v.auto && !(v.everyMin >= 5 && v.everyMin <= 240)) { stkSay("Read every 5 to 240 minutes.", "error"); $("stkEvery").focus(); return; }
+  if (!(v.lowAt >= 0 && v.lowAt <= 9999)) { stkSay("Low at 0 to 9999.", "error"); $("stkLowAt").focus(); return; }
+  if (!(v.everyMin >= 5 && v.everyMin <= 240)) delete v.everyMin; // switched off with the box left odd: the last good number stays
+  stk.settings = await window.api.stockSave(v);
+  closeStkModal();
+  renderMarket();
+  refreshStock(); // new keys: read the stock right away
+});
+$("stkRemove").addEventListener("click", async () => {
+  stk.settings = await window.api.stockSave({ clear: true });
+  setStock(null);
+  closeStkModal();
+  renderMarket();
+});
+[$("stkAppId"), $("stkSecret"), $("stkToken")].forEach((el) => el.addEventListener("keydown", (e) => { if (e.key === "Enter") $("stkSave").click(); }));
 // Run → Stop → Resume: a stopped scan keeps its place (and its screenshot
 // folder); Start over drops what's left and begins a new scan.
 $("mScanBtn").addEventListener("click", () => {
@@ -1971,6 +2200,8 @@ $("lwChoose").addEventListener("click", async () => {
   const map = {};
   const inv = new Set();
   for (const { inv: lw, channel } of res.pairs) { map[String(channel).trim().toLowerCase()] = String(lw).trim(); inv.add(String(lw).trim()); }
+  for (const k of Object.keys(lwPick)) { if (map[k]) delete lwPick[k]; else map[k] = lwPick[k]; } // a SKU picked by hand stays unless the file now covers it
+  localStorage.setItem("lwPick", JSON.stringify(lwPick));
   lwMap = map;
   lwMeta = { file: res.file, at: Date.now(), pairs: res.pairs.length, inv: inv.size };
   localStorage.setItem("lwMap", JSON.stringify(lwMap));
@@ -1978,14 +2209,16 @@ $("lwChoose").addEventListener("click", async () => {
   mergeGroupAmz();
   saveQuiet();
   renderMarket();
+  refreshStock(); // the rows' Linnworks SKUs may have changed
   const matched = items.filter((it) => idOf(it) && lwOf(it)).length;
   renderLwModal(`Imported. ${matched} of ${items.filter(idOf).length} rows matched a Linnworks SKU; their Amazon links are now shared within each group.`, "ok");
 });
 $("lwClear").addEventListener("click", () => {
   if (!confirm("Remove the Linnworks mapping? Rows keep their Amazon links; they just stop being shared.")) return;
-  lwMap = {}; lwMeta = null;
-  localStorage.removeItem("lwMap"); localStorage.removeItem("lwMeta");
+  lwMap = {}; lwMeta = null; lwPick = {};
+  localStorage.removeItem("lwMap"); localStorage.removeItem("lwMeta"); localStorage.removeItem("lwPick");
   renderMarket();
+  refreshStock();
   renderLwModal("Mapping removed.", "");
 });
 
@@ -2080,19 +2313,20 @@ function marketRows(indices) {
       f.me ? f.me.total : "", f.rank ?? "", f.sellers.length || "", gap,
       rival ? rival.seller : "", rival ? rival.total : "",
       f.wf?.status === "enrolled" ? "Funded" : f.wf ? "Eligible" : "",
-      f.low ?? "", f.bb?.at ? new Date(f.bb.at).toLocaleString() : "", f.it.note || ""];
+      f.low ?? "", stkOf(f.it)?.state === "ok" ? stkOf(f.it).available : "", f.bb?.at ? new Date(f.bb.at).toLocaleString() : "", f.it.note || ""];
   });
 }
 $("mExportBtn").addEventListener("click", async () => {
   const shown = items.map((_, i) => i).filter((i) => idOf(items[i]) && rowMatches(i));
   if (!shown.length) { alert("No rows are shown to export."); return; }
   const cols = ["SKU", "Item ID", "Our Price", "Buy Box", "Buy Box Price", "Buy Box Seller", "My Listed Price", "My Rank", "Sellers", "Above Buy Box By",
-    "Lowest Other Seller", "Lowest Other Price", "Walmart-funded", "Amazon Buy Box", "Checked", "Notes"];
-  // while Amazon is switched off its column is left out of the file: heading, cells and width together
-  const amzCol = cols.indexOf("Amazon Buy Box");
-  const cut = (row) => (AMAZON_ON ? row : row.filter((_, k) => k !== amzCol));
+    "Lowest Other Seller", "Lowest Other Price", "Walmart-funded", "Amazon Buy Box", "Stock", "Checked", "Notes"];
+  // while Amazon is switched off its column is left out of the file: heading, cells and width together;
+  // the same for Stock (available in Linnworks) while Linnworks isn't connected
+  const amzCol = cols.indexOf("Amazon Buy Box"), stkCol = cols.indexOf("Stock");
+  const cut = (row) => row.filter((_, k) => (AMAZON_ON || k !== amzCol) && (stkReady() || k !== stkCol));
   const name = `market-${mFilter === "all" && !mSearch ? "all" : FILTER_NAME[mFilter] || "shown"}`;
-  const res = await window.api.exportSheet({ head: cut(cols), rows: marketRows(shown).map(cut), name, widths: cut([30, 14, 12, 12, 14, 24, 14, 9, 9, 16, 24, 16, 15, 14, 20, 30]) });
+  const res = await window.api.exportSheet({ head: cut(cols), rows: marketRows(shown).map(cut), name, widths: cut([30, 14, 12, 12, 14, 24, 14, 9, 9, 16, 24, 16, 15, 14, 9, 20, 30]) });
   finishExport(res, shown.length);
 });
 
