@@ -3,6 +3,12 @@
 //   POST https://api.linnworks.net/api/Auth/AuthorizeByApplication  → a session token and the account's server
 //   POST {Server}/api/Inventory/GetStockItemIdsBySKU                → the Linnworks item behind each SKU
 //   POST {Server}/api/Stock/GetStockLevel_Batch                     → each item's levels, one entry per location
+//   POST {Server}/api/Stock/GetStockItemsFull                       → every item (paged), to list their channel SKUs
+//   POST {Server}/api/Inventory/BatchGetInventoryItemChannelSKUs    → each item's channel SKUs (its "Channel SKU" tab)
+//
+// A SKU that isn't an inventory SKU is looked for among the channel SKUs: a Walmart listing's SKU
+// is usually a channel SKU linked to an inventory item, so its stock is that item's stock. Listing
+// every item's channel SKUs takes a few calls per thousand items, so the list is kept a while.
 //
 // The three keys come from a Linnworks application of the type "System Integration": its
 // Application ID and Application Secret, and the Token Linnworks shows once the application is
@@ -17,6 +23,11 @@ const MAX_RETRIES_429 = 3;
 // kept for a short while only, and a 401 gets a fresh one at any time.
 const SESSION_MS = 10 * 60_000;
 const NO_ID = "00000000-0000-0000-0000-000000000000";
+const ITEMS_PER_PAGE = 200;
+const MAX_PAGES = 500; // 100,000 items
+const CHANNEL_IDS_PER_REQUEST = 100;
+const CHANNEL_INDEX_MS = 6 * 60 * 60_000;      // rebuilt after this long
+const CHANNEL_INDEX_RETRY_MS = 30 * 60_000;    // or sooner when a SKU isn't in it
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const lower = (s) => String(s ?? "").trim().toLowerCase();
@@ -152,11 +163,64 @@ class LinnworksClient {
     return { ok: true, server: this.server, asked: asked.length, found: asked.filter((s) => ids.has(lower(s))).length };
   }
 
-  // Stock for the given Linnworks SKUs → { bySku: { "lower-case sku": levels }, missing: ["lower-case sku"], raw }.
+  // Every inventory item → Map(item ID → inventory SKU), a page of 200 at a time.
+  async allItems() {
+    const out = new Map();
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const body = await this.call("/api/Stock/GetStockItemsFull", { keyword: "", loadCompositeParents: true, loadVariationParents: true, entriesPerPage: ITEMS_PER_PAGE, pageNumber: page, dataRequirements: [], searchTypes: ["SKU"] });
+      const rows = Array.isArray(body) ? body : Array.isArray(body?.Data) ? body.Data : Array.isArray(body?.Items) ? body.Items : [];
+      let fresh = 0;
+      for (const r of rows) {
+        const id = lower(r?.StockItemId ?? r?.pkStockItemId);
+        if (id && id !== NO_ID && !out.has(id)) { out.set(id, String(r?.ItemNumber ?? r?.SKU ?? "").trim()); fresh++; }
+      }
+      if (rows.length < ITEMS_PER_PAGE || !fresh) break;
+    }
+    return out;
+  }
+
+  // Every channel SKU in the account → { at, items, rows, bySku: { "lower-case channel sku": [{ id, sku, source, subSource }] }, sample }.
+  async channelIndex() {
+    const items = await this.allItems();
+    const ids = [...items.keys()], bySku = {};
+    let rows = 0, sample = null;
+    for (let k = 0; k < ids.length; k += CHANNEL_IDS_PER_REQUEST) {
+      const body = await this.call("/api/Inventory/BatchGetInventoryItemChannelSKUs", { inventoryItemIds: ids.slice(k, k + CHANNEL_IDS_PER_REQUEST) });
+      const list = Array.isArray(body) ? body : Array.isArray(body?.Items) ? body.Items : [];
+      if (!sample && list.length) sample = list.slice(0, 2);
+      for (const x of list) {
+        const itemId = lower(x?.StockItemId);
+        for (const c of Array.isArray(x?.ChannelSkus) ? x.ChannelSkus : Array.isArray(x?.ChannelSKUs) ? x.ChannelSKUs : []) {
+          const id = lower(c?.StockItemId) || itemId, key = lower(c?.SKU);
+          if (!key || !id || id === NO_ID) continue;
+          rows++;
+          (bySku[key] ||= []).push({ id, sku: items.get(id) || "", source: String(c?.Source ?? ""), subSource: String(c?.SubSource ?? "") });
+        }
+      }
+    }
+    return { at: Date.now(), items: items.size, rows, bySku, sample };
+  }
+
+  // Stock for the given SKUs → { bySku: { "lower-case sku": levels }, missing: ["lower-case sku"], raw, channelIndex }.
+  // A SKU that isn't an inventory SKU is looked for among the channel SKUs (a Walmart one first);
+  // its levels then carry `invSku`, the inventory SKU it is linked to. `opts.channelIndex` is a
+  // list built earlier; it is reused while it is fresh enough, and the one used is returned.
   // `raw` is the start of Linnworks' own answers, kept for checking this reader against the real thing.
-  async stock(skus) {
+  async stock(skus, opts = {}) {
     const asked = uniqueSkus(skus);
     const ids = await this.idsBySku(asked);
+    const invSkuOf = new Map(); // lower-case asked SKU → the inventory SKU it was found under, when that is a channel SKU
+    let index = opts.channelIndex && opts.channelIndex.bySku ? opts.channelIndex : null;
+    const notFound = asked.filter((s) => !ids.has(lower(s)));
+    if (notFound.length) {
+      const age = index ? Date.now() - (index.at || 0) : Infinity;
+      if (age > CHANNEL_INDEX_MS || (age > CHANNEL_INDEX_RETRY_MS && notFound.some((s) => !index.bySku[lower(s)]))) index = await this.channelIndex();
+      for (const s of notFound) {
+        const hits = index.bySku[lower(s)] || [];
+        const hit = hits.find((h) => /walmart/i.test(h.source)) || hits[0];
+        if (hit) { ids.set(lower(s), hit.id); if (hit.sku) invSkuOf.set(lower(s), hit.sku); }
+      }
+    }
     const wanted = [...new Set(ids.values())];
     const levels = new Map();
     let raw = null;
@@ -169,9 +233,10 @@ class LinnworksClient {
     const bySku = {}, missing = [];
     for (const s of asked) {
       const id = ids.get(lower(s));
-      if (id) bySku[lower(s)] = normalizeLevels(levels.get(id)); else missing.push(lower(s));
+      if (id) bySku[lower(s)] = { ...normalizeLevels(levels.get(id)), ...(invSkuOf.has(lower(s)) ? { invSku: invSkuOf.get(lower(s)) } : {}) };
+      else missing.push(lower(s));
     }
-    return { bySku, missing, server: this.server, raw };
+    return { bySku, missing, server: this.server, raw, channelIndex: index, viaChannel: invSkuOf.size };
   }
 }
 
