@@ -374,12 +374,12 @@ function renderStkCard() {
   else if (s.state === "missing") body = `<div class="d-stk-none">${s.sku ? `No Linnworks item has the SKU <b>${esc(s.sku)}</b>.` : "This row has no SKU."} ${it.sku ? pickRow("Pick the item…") : ""}</div>`;
   else {
     const kind = s.available <= 0 ? "bad" : s.low ? "warn" : "ok";
-    const z = (n) => `<b${n ? "" : ' class="z"'}>${n}</b>`;
-    const viaOther = s.sku.toLowerCase() !== String(it.sku ?? "").trim().toLowerCase();
-    body = `<div class="d-stk-top"><b class="v ${kind === "ok" ? "" : kind}">${s.available}</b><small>available</small><span class="d-pf-tag ${kind}">${kind === "bad" ? "Out of stock" : kind === "warn" ? "Low" : "In stock"}</span></div>
-      <div class="d-stk-nums"><span><small>Stock level</small>${z(s.level)}</span><span><small>In open orders</small>${z(s.inOrders)}</span><span><small>Due</small>${z(s.due)}</span></div>
-      ${s.locations.length > 1 ? `<div class="d-stk-loc">${s.locations.map((l) => `<span title="Stock level ${l.level} · in open orders ${l.inOrders} · due ${l.due}">${esc(l.name)}<b>${l.available}</b></span>`).join("")}</div>` : ""}
-      ${viaOther || stkPicking ? `<div class="d-stk-loc via"><span>Linnworks SKU<b>${esc(s.sku)}</b></span>${pickRow("change")}</div>` : ""}`;
+    // one line: what can be sold. Open orders and due only when there are any;
+    // the Linnworks SKU and stock level are in the line's tooltip.
+    const extra = [s.inOrders ? `${s.inOrders} in open orders` : "", s.due ? `${s.due} due` : ""].filter(Boolean).join(" · ");
+    const tag = kind === "ok" ? "" : `<span class="d-pf-tag ${kind}">${kind === "bad" ? "Out of stock" : "Low"}</span>`;
+    body = `<div class="d-stk-top" title="Linnworks SKU ${esc(s.sku)} · stock level ${s.level}"><b class="v ${kind === "ok" ? "" : kind}">${s.available}</b><small>available${extra ? ` · ${extra}` : ""}</small>${tag}</div>
+      ${s.locations.length > 1 ? `<div class="d-stk-loc">${s.locations.map((l) => `<span title="Stock level ${l.level} · in open orders ${l.inOrders} · due ${l.due}">${esc(l.name)}<b>${l.available}</b></span>`).join("")}</div>` : ""}`;
   }
   box.innerHTML = `<div class="d-card-head"><h4>Stock</h4><button type="button" class="d-stk-src" id="mStkSrc" title="${esc(srcTip)}">${src}</button></div>${body}`;
   $("mStkSrc").addEventListener("click", () => { if (stkReady()) refreshStock(); else openStkModal(); });
