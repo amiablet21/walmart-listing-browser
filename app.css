@@ -319,6 +319,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
   cursor: pointer;
 }
 #sheet tr.modr td.rn { background: #F0EFE9; }
+/* the band spans every column, so on a sideways scroll its label would slide
+   off under the pinned gutter; the label is pinned beside the gutter instead.
+   overflow: clip (not hidden) so the cell doesn't become the sticky's scroller;
+   --gpl is the cell's own left padding, so the label doesn't move at rest. */
+#sheet td.grp { overflow: clip; --gpl: 8px; }
+#sheet tr.modr td.grp { --gpl: 14px; }
+#sheet td.grp .grp-l { position: sticky; left: calc(var(--rn-w, 34px) + var(--gpl)); display: inline-block; }
 #sheet tr.hidden { display: none; }
 
 /* display-only catalog columns */

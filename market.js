@@ -112,12 +112,21 @@ let mSearch = "";
 let mEditing = null;      // { i, k } — Amazon listing whose price is being typed
 let mStoreEditing = false; // the store-name line is a field
 let mScan = { running: false, done: 0, total: 0, current: "", stop: false, startedAt: 0, feed: [] };
-let mResume = null;       // a stopped full scan: { ids: [still to read], total, scanId, usedApi, startedAt }
+let mResume = null;       // a stopped full scan: { ids: [still to read], total, scanId, usedApi, startedAt, cap }
 let mNotice = "";         // why the last scan paused (robot check), shown where the last-scan line is
 let mLastScan = Number(localStorage.getItem("marketLastScan")) || 0;
 let mLastScanMs = Number(localStorage.getItem("marketLastScanMs")) || 0;
 const AMZ_PAUSE_MS = [2000, 3500]; // breathing room between Amazon pages (random in this range)
 const WM_PAUSE_MS = 400;
+// Agents: how many listings a scan reads at the same time, each in a hidden view of its own
+// (the slider in the Scan box, kept between launches). They start a moment apart, so their
+// pages don't all load in the same instant.
+const SCAN_AGENTS_MAX = 6;
+const AGENT_STAGGER_MS = 2500;
+let scanAgents = Math.min(SCAN_AGENTS_MAX, Math.max(1, Math.round(Number(localStorage.getItem("marketScanAgents")) || 1)));
+// what the agents are reading right now (one entry per busy agent)
+const scanNow = () => (mScan.running && mScan.reading ? [...mScan.reading.values()] : []);
+const scanIsReading = (id) => scanNow().some((n) => n.id === id);
 
 // Walmart Marketplace API (Pricing Insights). When keys are saved, the scan
 // first pulls every SKU's buy box, win rate and suggested price in one batched
@@ -375,17 +384,19 @@ function renderStkCard() {
   else if (s.state === "missing") body = `<div class="d-stk-none">${s.sku ? `No Linnworks item has the SKU <b>${esc(s.sku)}</b>.` : "This row has no SKU."} ${it.sku ? pickRow("Pick the item…") : ""}</div>`;
   else {
     const kind = s.available <= 0 ? "bad" : s.low ? "warn" : "ok";
-    const z = (n) => `<b${n ? "" : ' class="z"'}>${n}</b>`;
-    const viaOther = s.sku.toLowerCase() !== String(it.sku ?? "").trim().toLowerCase();
-    body = `<div class="d-stk-top"><b class="v ${kind === "ok" ? "" : kind}">${s.available}</b><small>available</small><span class="d-pf-tag ${kind}">${kind === "bad" ? "Out of stock" : kind === "warn" ? "Low" : "In stock"}</span></div>
-      <div class="d-stk-nums"><span><small>Stock level</small>${z(s.level)}</span><span><small>In open orders</small>${z(s.inOrders)}</span><span><small>Due</small>${z(s.due)}</span></div>
+    // one line: what can be sold. Open orders and due only when there are any;
+    // the Linnworks SKU and stock level are in the line's tooltip, the pencil picks another.
+    const extra = [s.inOrders ? `${s.inOrders} in open orders` : "", s.due ? `${s.due} due` : ""].filter(Boolean).join(" · ");
+    const tag = kind === "ok" ? "" : `<span class="d-pf-tag ${kind}">${kind === "bad" ? "Out of stock" : "Low"}</span>`;
+    const chg = stkPicking ? "" : `<a href="#" id="mStkPick" class="d-stk-chg" title="Change Linnworks SKU (now ${esc(s.sku)})" aria-label="Change Linnworks SKU"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg></a>`;
+    body = `<div class="d-stk-top" title="Linnworks SKU ${esc(s.sku)} · stock level ${s.level}"><b class="v ${kind === "ok" ? "" : kind}">${s.available}</b><small>available${extra ? ` · ${extra}` : ""}</small><span class="d-stk-end">${tag}${chg}</span></div>
       ${s.locations.length > 1 ? `<div class="d-stk-loc">${s.locations.map((l) => `<span title="Stock level ${l.level} · in open orders ${l.inOrders} · due ${l.due}">${esc(l.name)}<b>${l.available}</b></span>`).join("")}</div>` : ""}
-      ${viaOther || stkPicking ? `<div class="d-stk-loc via"><span>Linnworks SKU<b>${esc(s.sku)}</b></span>${pickRow("change")}</div>` : ""}`;
+      ${stkPicking ? `<div class="d-stk-loc"><span>Linnworks SKU</span>${pickRow("")}</div>` : ""}`;
   }
   box.innerHTML = `<div class="d-card-head"><h4>Stock</h4><button type="button" class="d-stk-src" id="mStkSrc" title="${esc(srcTip)}">${src}</button></div>${body}`;
   $("mStkSrc").addEventListener("click", () => { if (stkReady()) refreshStock(); else openStkModal(); });
   $("mStkKeys")?.addEventListener("click", (e) => { e.preventDefault(); openStkModal(); });
-  $("mStkPick")?.addEventListener("click", (e) => { e.preventDefault(); stkPickRow = mSelected; stkPickDraft = lwOf(it) || ""; renderStkCard(); setTimeout(() => { $("mStkPickIn")?.focus(); $("mStkPickIn")?.select(); }, 20); });
+  $("mStkPick")?.addEventListener("click", (e) => { e.preventDefault(); stkPickRow = mSelected; stkPickDraft = lwOf(it) || (s?.state === "missing" ? "" : s?.sku) || ""; renderStkCard(); setTimeout(() => { $("mStkPickIn")?.focus(); $("mStkPickIn")?.select(); }, 20); });
   $("mStkPickIn")?.addEventListener("input", (e) => { stkPickDraft = e.target.value; });
   const done = (save) => {
     const typed = $("mStkPickIn")?.value ?? stkPickDraft;
@@ -621,7 +632,7 @@ function renderMarketNow() {
     tr.className = "wb-row" + (i === mSelected ? " sel" : "") + (g.grouped ? " child" : "");
     // the dot: red losing, green winning, amber a read that failed, grey nothing known
     const dot = f.lost ? "r" : f.bb && f.mine ? "g" : box?.robot || box?.failed ? "a" : "x";
-    const reading = mScan.running && mScan.current && mScan.currentId === idOf(f.it) && (mScan.step === "walmart" || mScan.step === "amazon");
+    const reading = scanIsReading(idOf(f.it));
     const held = reading ? `<span class="m-reading"><span class="m-spin"></span>Reading…</span>`
       : f.bb ? (f.mine ? esc(myStore || "You") : esc(f.bb.seller || "not read")) + (f.oos ? ` <i>out of stock</i>` : "")
       : box?.oos ? "Out of stock" : box?.robot ? "Robot check" : box?.noBuyBox ? "No buy box" : box?.failed ? "Couldn't read" : "Not scanned";
@@ -703,9 +714,12 @@ function renderScanBar() {
   const read = mScan.done - (mScan.base || 0);
   const left = read > 0 ? Math.round((el / read) * (mScan.total - mScan.done) / 1000) : null;
   const leftText = left != null ? ` · about ${left >= 90 ? Math.round(left / 60) + " min" : left + " s"} left` : "";
+  const now = scanNow();
   $("mLastScan").textContent = mScan.step === "api"
     ? mScan.current
-    : `Reading ${Math.min(mScan.done + 1, mScan.total)} of ${mScan.total} · ${mScan.current}${leftText}`;
+    : now.length > 1
+      ? `Reading ${Math.min(mScan.done + 1, mScan.total)}–${Math.min(mScan.done + now.length, mScan.total)} of ${mScan.total} · ${now.length} at once${leftText}`
+      : `Reading ${Math.min(mScan.done + 1, mScan.total)} of ${mScan.total} · ${now[0]?.current || ""}${leftText}`;
   $("mProgBar").style.width = `${Math.max(3, Math.round((mScan.done / Math.max(1, mScan.total)) * 100))}%`;
 }
 
@@ -787,26 +801,29 @@ function renderScanLive(el) {
   set(q(".score .o"), other ? `${other} other` : "");
   set(q(".left"), mScan.stop ? "Stopping…" : left != null ? `about ${left >= 90 ? Math.round(left / 60) + " min" : left + " s"} left` : "starting…");
 
-  // the feed: lines that came in since the last draw, then the one being read (a turning ring)
+  // the feed: lines that came in since the last draw, then the ones being read (a turning ring
+  // each: one per agent)
   const rows = q(".rows"), feed = mScan.feed;
   const behind = feed.length - el._seen;
   if (behind > FEED_ROWS) el._seen = feed.length - FEED_ROWS; // back from another tab: only the newest
-  let now = rows.querySelector(".now"), added = 0;
+  const nows = new Map([...rows.querySelectorAll(".row.now")].map((r) => [r.dataset.id, r]));
+  let added = 0;
   for (; el._seen < feed.length; el._seen++) {
     const e = feed[el._seen];
-    let row = now && now.dataset.id === e.id ? now : null; // the line being read becomes its result
-    if (row) now = null; else { row = document.createElement("div"); rows.insertBefore(row, now); added++; }
+    let row = nows.get(e.id) || null; // the line being read becomes its result
+    if (row) nows.delete(e.id); else { row = document.createElement("div"); added++; }
     row.className = `row ${e.kind}${e.kind === "n" ? "" : " go"}${behind <= 2 ? " flash" : ""}`;
     row.dataset.id = e.id;
     row.title = `${e.sku} · ${e.tip}`;
     row.innerHTML = `<span class="k">${FEED_MARK[e.kind]}</span><span class="s">${esc(e.sku)}</span><span class="v">${esc(e.text)}</span>`;
+    rows.insertBefore(row, rows.querySelector(".row.now")); // results stay above the lines still being read
   }
-  const lastId = feed.length ? feed[feed.length - 1].id : "";
-  const want = mScan.step === "api" ? { id: "api", s: "Walmart API", v: mScan.stepN }
-    : mScan.step && mScan.currentId && mScan.currentId !== lastId
-      ? (mScan.step === "amazon" ? { id: mScan.currentId, s: mScan.current, v: mScan.stepN } : { id: mScan.currentId, s: mScan.sku || mScan.currentId, v: "reading" })
-      : null;
-  if (want) {
+  const wants = mScan.step === "api" ? [{ id: "api", s: "Walmart API", v: mScan.stepN }]
+    : scanNow().map((n) => (n.step === "amazon" ? { id: n.id, s: n.current, v: n.stepN } : { id: n.id, s: n.sku || n.id, v: "reading" }));
+  const wanted = new Set(wants.map((w) => w.id));
+  for (const [id, r] of nows) if (!wanted.has(id)) { r.remove(); nows.delete(id); }
+  for (const want of wants) {
+    let now = nows.get(want.id);
     if (!now) {
       now = document.createElement("div");
       now.innerHTML = `<span class="k"><span class="m-spin"></span></span><span class="s"></span><span class="v"></span>`;
@@ -816,13 +833,48 @@ function renderScanLive(el) {
     now.dataset.id = want.id;
     set(now.children[1], want.s); set(now.children[2], want.v || "");
     now.title = want.id === "api" ? "Asking Walmart's API about every SKU" : `${want.s} · being read now`;
-  } else if (now) now.remove();
-  while (rows.children.length > FEED_ROWS) rows.firstElementChild.remove();
+  }
+  // room for three results above the lines being read, however many agents there are
+  const tall = `${(3 + Math.max(1, wants.length)) * FEED_ROW_H}px`, box = q(".feed");
+  if (box.style.height !== tall) box.style.height = tall;
+  while (rows.children.length > FEED_ROWS + Math.max(0, wants.length - 1)) rows.firstElementChild.remove();
   // a new line pushes the others up
   if (added && behind <= 2 && rows.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     rows.animate([{ transform: `translateY(${Math.min(added, 2) * FEED_ROW_H}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
 }
+// The Agents slider under the scan. Moving it while a scan runs takes effect at once: up starts
+// more agents, down lets the ones above the new number finish their listing and stop. Choosing
+// a number also lifts the "one at a time" a robot check put on a paused scan.
+function setScanAgents(n, chosen) {
+  scanAgents = Math.min(SCAN_AGENTS_MAX, Math.max(1, Math.round(Number(n)) || 1));
+  const inp = $("mAgents");
+  if (!inp) return;
+  inp.max = String(SCAN_AGENTS_MAX);
+  if (Number(inp.value) !== scanAgents) inp.value = String(scanAgents);
+  inp.style.setProperty("--fill", `${((scanAgents - 1) / (SCAN_AGENTS_MAX - 1)) * 100}%`);
+  $("mAgentsN").textContent = String(scanAgents);
+  if (!chosen) return;
+  localStorage.setItem("marketScanAgents", String(scanAgents));
+  mScan.cap = 0;
+  if (mResume) mResume.cap = 0;
+  if (mScan.running) { mScan.grow?.(); renderScanBar(); }
+}
+setScanAgents(scanAgents);
+$("mAgents")?.addEventListener("input", (e) => setScanAgents(e.target.value, true));
+// the wheel over the slider moves it a step
+// (a trackpad sends a stream of small wheel events: they add up to a step, so a swipe isn't six)
+let agentsWheel = 0, agentsWheelAt = 0;
+$("mAgents")?.closest("label").addEventListener("wheel", (e) => {
+  e.preventDefault();
+  if (Date.now() - agentsWheelAt > 400) agentsWheel = 0;
+  agentsWheelAt = Date.now();
+  agentsWheel += e.deltaY || e.deltaX;
+  if (Math.abs(agentsWheel) < 40) return;
+  const step = agentsWheel < 0 ? 1 : -1;
+  agentsWheel = 0;
+  if (scanAgents + step >= 1 && scanAgents + step <= SCAN_AGENTS_MAX) setScanAgents(scanAgents + step, true);
+}, { passive: false });
 // a line in the feed opens its listing
 $("wbScan")?.addEventListener("click", (e) => {
   const row = e.target.closest(".row.go");
@@ -961,9 +1013,6 @@ function renderPanel() {
   const verdictHtml = wfLine;
   const lw = lwOf(it);
   const sibs = lw ? groupMembers(i).filter((j) => j !== i) : [];
-  const groupLine = lw
-    ? `<div class="m-group"><span class="m-pill lw">LW</span><b>${esc(lw)}</b>${sibs.length ? `<span class="m-muted">· also ${sibs.map((j) => `<a href="#sib" data-sib="${j}">${esc(items[j].sku || items[j].itemId)}</a>`).join(", ")}</span>` : `<span class="m-muted">· only this Walmart SKU</span>`}</div>`
-    : "";
   // the strip of numbers across the top
   const skuKey = String(it.sku ?? "").trim();
   const rpOk = rpOn();
@@ -1003,7 +1052,6 @@ function renderPanel() {
         <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">Re-check</button>
         <button type="button" class="d-lk" id="mDiag" aria-label="Diagnostics" title="${D_DIAG_TIP}">${D_ICON.diag}</button></span>
     </div>
-    ${groupLine}
     ${verdictHtml}
     <div class="d-two">
       <div class="d-col">
@@ -1053,7 +1101,6 @@ function renderPanel() {
     noteTimer = setTimeout(() => { saveQuiet(); $("mNoteState").textContent = "Saved"; setTimeout(() => { if ($("mNoteState")) $("mNoteState").textContent = ""; }, 1500); }, 400);
   });
   note?.addEventListener("blur", () => { if (it.note !== undefined) saveQuiet(); });
-  p.querySelectorAll("[data-sib]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); if (mktPane()) { select(Number(a.dataset.sib)); return; } mSelected = Number(a.dataset.sib); mEditing = null; renderMarket(); }));
   p.querySelector("#mRecheck")?.addEventListener("click", () => runMarketScan([i]));
   // the buttons at the foot of the panel do what the links and the Repricer box do
   p.querySelector("#mFtRecheck")?.addEventListener("click", () => runMarketScan([i]));
@@ -1684,52 +1731,106 @@ async function runMarketScan(onlyRows = null, opts = {}) {
     }
   }
   const amzSeen = new Map(); // asin → read result, so a SKU listed twice reads each ASIN once per scan
-  let at = 0; // ids before this index are done
-  for (; at < ids.length; at++) {
-    const id = ids[at];
-    if (mScan.stop) break;
-    const rowsFor = items.map((_, i) => i).filter((i) => idOf(items[i]) === id);
-    const sku = items[rowsFor[0]]?.sku || id;
-    mScan.currentId = id; mScan.sku = String(sku);
-    // 2) page read: the buy box, every seller with shipping, and the screenshot
-    mScan.current = `Walmart: ${sku}`; mScan.step = "walmart";
-    renderMarket();
-    const r = await window.api.marketReadWalmart(id, { full: true, scanId, store: myStore }).catch(() => null);
-    if (r?.robot) { // every read after this would fail too: stop here, Resume picks this one up again
-      noteNoPrice(id, r);
-      mScan.stop = true; mScan.robot = true;
-      break;
-    }
-    if (r && r.price) rememberPrice(r); else { markNoPrice(id); noteNoPrice(id, r); }
-    if (mScan.stop) { at++; break; }
-    // every Amazon listing linked to any row with this item ID
-    const entries = [];
-    if (AMAZON_ON) for (const i of rowsFor) for (const a of amzList(items[i])) if (!a.manual && a.asin) entries.push(a);
-    for (let n = 0; n < entries.length; n++) {
-      if (mScan.stop) break;
-      const a = entries[n];
-      mScan.current = `Amazon: ${a.asin}`; mScan.step = "amazon"; mScan.stepN = `${n + 1} of ${entries.length}`;
+  // 2) the pages, read by one agent or by several at once. Every agent takes the next listing
+  // off the same queue and reads it in a hidden view of its own (slot), so a listing gets the
+  // same full read whatever the number of agents; only how many are under way differs.
+  const queue = ids.slice();   // not handed out yet
+  const unread = new Set(ids); // not read yet: what Resume picks up
+  const again = new Set();     // listings handed out a second time (an answer that was for another listing)
+  mScan.reading = new Map();   // agent → { id, sku, step, current, stepN }
+  // after a robot check a resumed scan goes one at a time, until the slider is moved
+  mScan.cap = resume?.cap || 0;
+  const want = () => (ids.length > 1 ? Math.max(1, mScan.cap || scanAgents) : 1);
+  let amzTurn = Promise.resolve(); // Amazon has one view: one page at a time, whatever the agents
+  let live = 0, drained;
+  const allDone = new Promise((res) => { drained = res; });
+  const busy = new Set();
+  const agent = async (k, delay) => {
+    if (delay) await sleep(delay);
+    while (!mScan.stop && k < want()) {
+      const id = queue.shift();
+      if (id == null) break;
+      const rowsFor = items.map((_, i) => i).filter((i) => idOf(items[i]) === id);
+      const sku = String(items[rowsFor[0]]?.sku || id);
+      // the buy box, every seller with shipping, and the screenshot
+      const now = { id, sku, step: "walmart", current: `Walmart: ${sku}`, stepN: "" };
+      mScan.reading.set(k, now);
       renderMarket();
-      if (amzSeen.has(a.asin)) { Object.assign(a, amzSeen.get(a.asin)); continue; }
-      await readAmazonInto(a);
-      amzSeen.set(a.asin, { price: a.price, title: a.title, prime: a.prime, seller: a.seller, offers: a.offers, at: a.at, failed: a.failed, robot: a.robot, unavailable: a.unavailable, sold: a.sold });
-      rowsFor.forEach(syncAmz);
+      let r = await window.api.marketReadWalmart(id, { full: true, scanId, store: myStore, slot: k }).catch(() => null);
+      if (r?.robot) { // every read after this would fail too: stop here, Resume picks this one up again
+        noteNoPrice(id, r);
+        mScan.robotAt = Math.max(mScan.robotAt || 0, busy.size);
+        mScan.stop = true; mScan.robot = true;
+        mScan.reading.delete(k);
+        break;
+      }
+      // Another agent met the robot check while this page was loading. A page that gave no
+      // price may be that check as well: it stays unread, and Resume reads it again.
+      if (mScan.robot && !(r && r.price)) { mScan.reading.delete(k); break; }
+      // The answer has to be for the listing that was asked. One that isn't is dropped and the
+      // listing is read once more; a second time, it counts as missed.
+      if (r && r.itemId != null && String(r.itemId) !== String(id)) {
+        console.error(`Scan: asked for ${id}, the answer was for ${r.itemId}`);
+        r = null;
+        if (!again.has(id)) { again.add(id); queue.push(id); mScan.reading.delete(k); continue; }
+      }
+      if (r && r.price) rememberPrice(r); else { markNoPrice(id); noteNoPrice(id, r); }
+      unread.delete(id);
+      // every Amazon listing linked to any row with this item ID
+      const entries = [];
+      if (AMAZON_ON && !mScan.stop) for (const i of rowsFor) for (const a of amzList(items[i])) if (!a.manual && a.asin) entries.push(a);
+      if (entries.length) {
+        const turn = amzTurn.then(async () => {
+          for (let n = 0; n < entries.length; n++) {
+            if (mScan.stop) break;
+            const a = entries[n];
+            now.current = `Amazon: ${a.asin}`; now.step = "amazon"; now.stepN = `${n + 1} of ${entries.length}`;
+            renderMarket();
+            if (amzSeen.has(a.asin)) { Object.assign(a, amzSeen.get(a.asin)); continue; }
+            await readAmazonInto(a);
+            amzSeen.set(a.asin, { price: a.price, title: a.title, prime: a.prime, seller: a.seller, offers: a.offers, at: a.at, failed: a.failed, robot: a.robot, unavailable: a.unavailable, sold: a.sold });
+            rowsFor.forEach(syncAmz);
+            saveQuiet();
+            if (n < entries.length - 1) await sleep(rnd(AMZ_PAUSE_MS[0], AMZ_PAUSE_MS[1]));
+          }
+        });
+        amzTurn = turn.catch(() => {});
+        await turn.catch((e) => console.error("Amazon read failed:", e));
+      }
+      mScan.done++;
+      mScan.feed.push(feedLine(rowsFor[0], id));
+      mScan.reading.delete(k);
       saveQuiet();
-      if (n < entries.length - 1) await sleep(rnd(AMZ_PAUSE_MS[0], AMZ_PAUSE_MS[1]));
+      renderMarket();
+      if (!mScan.stop && ids.length > 1) await sleep(WM_PAUSE_MS);
     }
-    mScan.done++;
-    mScan.feed.push(feedLine(rowsFor[0], id));
-    saveQuiet();
-    renderMarket();
-    if (!mScan.stop && ids.length > 1) await sleep(WM_PAUSE_MS);
-  }
-  const stopped = at < ids.length;
+  };
+  // Starts the agents that are wanted and not running: at the start of the scan, and again
+  // when the slider is moved up while it runs. (Moved down, the ones above the new number stop
+  // after the listing they are on.)
+  mScan.grow = () => {
+    let started = 0;
+    for (let k = 0; k < want() && !mScan.stop && queue.length - started > 0; k++) {
+      if (busy.has(k)) continue;
+      busy.add(k); live++;
+      agent(k, started++ * AGENT_STAGGER_MS).catch((e) => console.error("Scan agent failed:", e))
+        .finally(() => { busy.delete(k); mScan.reading.delete(k); if (!--live) drained(); });
+    }
+    if (!live) drained();
+  };
+  mScan.grow();
+  await allDone;
+  mScan.grow = null;
+  mScan.reading.clear();
+  window.api.marketTrimAgents?.(1)?.catch(() => {}); // the extra hidden views are closed: each holds a whole page
+  const left = ids.filter((id) => unread.has(id));
+  const stopped = left.length > 0;
   const robot = mScan.robot;
+  const robotMany = robot && mScan.robotAt > 1;
   mScan.running = false;
-  mScan.currentId = "";
   if (full) {
-    mResume = stopped ? { ids: ids.slice(at), total: mScan.total, scanId, usedApi, startedAt: resume?.startedAt || mScan.startedAt } : null;
-    if (robot) mNotice = "Scan paused: Walmart asked for a robot check. Open any listing in the Incentive price list tab's pane, pass the check there, then press Resume scan.";
+    mResume = stopped ? { ids: left, total: mScan.total, scanId, usedApi, startedAt: resume?.startedAt || mScan.startedAt, cap: robotMany ? 1 : mScan.cap || 0 } : null;
+    if (robot) mNotice = `Scan paused: Walmart asked for a robot check. Open any listing in the Incentive price list tab's pane, pass the check there, then press Resume scan.${mResume?.cap ? " It will carry on one listing at a time." : ""}`;
   }
   if (full && !stopped) {
     mLastScan = Date.now();

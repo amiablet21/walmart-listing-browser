@@ -590,7 +590,10 @@ let paneLoading = false; // true only while WE are loading (not walmart's own ba
 // are refused (fonts load: without them the icons in a screenshot are boxes) — most of a listing's download. The visible panes are
 // untouched (the filter checks which view is asking).
 const workerContentsIds = new Set();
-let workerImages = false; // on while a buy box check that saves screenshots loads a listing: pictures belong in the picture
+// the hidden views that load pictures right now: one that reads a listing for a buy box check
+// that saves screenshots (pictures belong in the picture). Per view: several read at once.
+const workerImageIds = new Set();
+const workerImages = (v, on) => { try { if (on) workerImageIds.add(v.webContents.id); else workerImageIds.delete(v.webContents.id); } catch { /* view gone */ } };
 let leanHooked = false;
 function hookLeanLoading() {
   if (leanHooked) return;
@@ -598,7 +601,7 @@ function hookLeanLoading() {
   const ses = session.fromPartition("persist:listing");
   ses.webRequest.onBeforeRequest({ urls: ["*://*/*"] }, (details, cb) => {
     const t = details.resourceType;
-    cb({ cancel: workerContentsIds.has(details.webContentsId) && (t === "media" || (t === "image" && !workerImages)) });
+    cb({ cancel: workerContentsIds.has(details.webContentsId) && (t === "media" || (t === "image" && !workerImageIds.has(details.webContentsId))) });
   });
 }
 
@@ -1182,8 +1185,36 @@ function ensureWorker() {
   if (!panes.worker) panes.worker = makePane("worker");
   return panes.worker;
 }
-function workerLoad(itemId) {
-  const w = ensureWorker();
+// A scan can read several listings at once ("agents"): each agent is a hidden view of its own,
+// with its own page, its own last read (__item, __lastPrice, __onSellers) and its own pictures
+// switch, so one never answers for another. Agent 0 is the worker above; the others exist only
+// while a scan uses them (trimScanAgents closes them when it ends: each holds a whole page).
+const MAX_SCAN_AGENTS = 6;
+const agentKey = (k) => `worker${k + 1}`; // worker2, worker3, … beside "worker" in panes
+function scanAgent(slot) {
+  const k = Math.min(MAX_SCAN_AGENTS - 1, Math.max(0, Math.floor(Number(slot)) || 0));
+  if (!k) return ensureWorker();
+  if (!panes[agentKey(k)]) panes[agentKey(k)] = makePane("worker");
+  return panes[agentKey(k)];
+}
+const hiddenWorkers = () => [panes.worker, ...Array.from({ length: MAX_SCAN_AGENTS - 1 }, (_, i) => panes[agentKey(i + 1)])].filter(Boolean);
+// Closes the agents above `keep` (1 = only the worker stays).
+function trimScanAgents(keep = 1) {
+  let closed = 0;
+  for (let k = Math.max(1, Math.floor(Number(keep)) || 1); k < MAX_SCAN_AGENTS; k++) {
+    const v = panes[agentKey(k)];
+    if (!v) continue;
+    delete panes[agentKey(k)];
+    v.__item = null; // a read still waiting on this view gives up
+    for (const t of v.__timers || []) clearTimeout(t);
+    try { workerContentsIds.delete(v.webContents.id); workerImageIds.delete(v.webContents.id); } catch { /* view gone */ }
+    try { win?.contentView.removeChildView(v); } catch { /* window gone */ }
+    try { v.webContents.close(); } catch { /* already closed */ }
+    closed++;
+  }
+  return closed;
+}
+function workerLoad(itemId, w = ensureWorker()) { // w: the scan agent that reads it (the worker everywhere else)
   if (w.__item !== itemId || w.__onSellers) {
     w.__onSellers = null;
     w.__item = itemId;
@@ -1229,10 +1260,10 @@ async function marketReadWalmart(itemId, opts = {}) {
   // A buy box check (opts.full): every seller on every listing, with shipping,
   // and a screenshot of the seller list saved under the scan (opts.scanId).
   const check = !!opts.full;
-  const w = ensureWorker();
-  workerImages = check && !!opts.scanId && !!loadBbx().shots;
+  const w = scanAgent(opts.slot); // which agent reads it (a scan runs several; 0 everywhere else)
+  workerImages(w, check && !!opts.scanId && !!loadBbx().shots);
   w.__item = null; // force a reload even if this item was the last one read
-  workerLoad(itemId);
+  workerLoad(itemId, w);
   const read = () => !!(w.__lastPrice && w.__lastPrice.itemId === itemId);
   let stock = null;
   for (let i = 0; i < 80 && !read(); i++) { // ≤24 s
@@ -1366,7 +1397,7 @@ async function compRead({ name, url, exact } = {}) {
   if (compRunning) return { ok: false, error: "Another store is being read. Wait for it to finish, or stop it." };
   compRunning = true; compStopFlag = false;
   const w = ensureWorker();
-  workerImages = false;
+  workerImages(w, false);
   w.__item = null; w.__onSellers = null; w.__lastPrice = null; // the next listing read reloads its page
   const byId = new Map(), pages = [];
   let next = start.href, n = 0, robot = false, stopped = false, heading = null, first = null;
@@ -2088,7 +2119,7 @@ function paneZoomBy(dir) {
   for (const v of Object.values(panes)) {
     try { v?.webContents.setZoomFactor(paneZoom); } catch { /* view gone */ }
   }
-  if (panes.worker) sizeHidden(panes.worker);
+  hiddenWorkers().forEach(sizeHidden);
   saveUi({ paneZoom });
   return paneZoom;
 }
@@ -2289,6 +2320,7 @@ app.whenReady().then(() => {
   ipcMain.handle("listing:prefetch", (_e, itemId) => panePrefetch(itemId));
   ipcMain.handle("listing:offers", (_e, itemId) => paneOffers(itemId));
   ipcMain.handle("market:readWalmart", (_e, itemId, opts) => marketReadWalmart(itemId, opts || {}));
+  ipcMain.handle("market:trimAgents", (_e, keep) => trimScanAgents(keep));
   ipcMain.handle("market:showSnapshot", (_e, itemId) => showSnapshot(itemId));
   ipcMain.handle("market:readAmazon", (_e, asin) => amazonRead(asin));
   ipcMain.handle("market:showAmazon", (_e, { asin, bounds }) => amazonShow(asin, bounds));

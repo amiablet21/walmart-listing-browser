@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld("api", {
   prefetchListing: (itemId) => ipcRenderer.invoke("listing:prefetch", itemId),
   listingOffers: (itemId) => ipcRenderer.invoke("listing:offers", itemId),
   marketReadWalmart: (itemId, opts) => ipcRenderer.invoke("market:readWalmart", itemId, opts),
+  marketTrimAgents: (keep) => ipcRenderer.invoke("market:trimAgents", keep),
   showPageSnapshot: (itemId) => ipcRenderer.invoke("market:showSnapshot", itemId),
   marketReadAmazon: (asin) => ipcRenderer.invoke("market:readAmazon", asin),
   showAmazon: (asin, bounds) => ipcRenderer.invoke("market:showAmazon", { asin, bounds }),

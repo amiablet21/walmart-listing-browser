@@ -343,6 +343,12 @@
         <div class="wb-scan" id="wbScanBox">
           <div class="wb-h" id="wbScanH">Scan</div>
           <div id="wbScan"></div>
+          <!-- how many listings a scan reads at the same time; can be moved while a scan runs -->
+          <label class="wb-agents" title="How many listings a scan reads at the same time. More agents finish sooner, but Walmart is more likely to ask for a robot check. You can move this while a scan runs.">
+            <span>Agents</span>
+            <input id="mAgents" type="range" min="1" max="6" step="1" value="1" aria-label="Agents: listings read at the same time" />
+            <b id="mAgentsN">1</b>
+          </label>
           <button id="mScanBtn" class="primary" title="Read every listing's sellers with a screenshot"><span>Scan now</span></button>
           <button id="mScanOverBtn" class="hidden" title="Drop the stopped scan and start a new one from the first listing">Start over</button>
           <button id="mRetryBtn" class="hidden" title="Read the missed rows again now">Retry missed</button>
