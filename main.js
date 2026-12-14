@@ -1942,6 +1942,7 @@ function saveLw(patch) {
   if (patch?.clear) {
     next.appId = ""; next.secret = ""; next.token = "";
     try { fs.rmSync(lwStockFile, { force: true }); } catch { /* nothing kept */ } // another account's numbers must not stay on screen
+    try { fs.rmSync(path.join(app.getPath("userData"), "linnworks-channel-skus.json"), { force: true }); } catch { /* nothing kept */ }
   }
   try { fs.writeFileSync(lwFile, JSON.stringify(next, null, 2)); } catch (e) { console.error("Failed to save Linnworks settings:", e); }
   return publicLw();
@@ -1972,10 +1973,17 @@ function refreshLwStock(skus) {
   lwRunning = (async () => {
     const prev = loadLwStock();
     try {
-      const r = await lwClient().stock(skus);
+      const chanFile = path.join(app.getPath("userData"), "linnworks-channel-skus.json");
+      let channelIndex = null;
+      try { channelIndex = JSON.parse(fs.readFileSync(chanFile, "utf8")); } catch { /* not built yet */ }
+      const r = await lwClient().stock(skus, { channelIndex });
+      if (r.channelIndex && r.channelIndex !== channelIndex) {
+        try { fs.writeFileSync(chanFile, JSON.stringify(r.channelIndex)); } catch (e) { console.error("Failed to save Linnworks channel SKUs:", e); }
+      }
       const data = { at: Date.now(), bySku: r.bySku, missing: r.missing, error: null, errorAt: null };
       try { fs.writeFileSync(lwStockFile, JSON.stringify(data)); } catch (e) { console.error("Failed to save Linnworks stock:", e); }
-      try { fs.writeFileSync(path.join(app.getPath("userData"), "linnworks-debug.json"), JSON.stringify({ at: new Date().toISOString(), version: app.getVersion(), counts: { asked: skus.length, found: Object.keys(r.bySku).length, missing: r.missing.length }, raw: r.raw }, null, 2)); } catch { /* best effort */ }
+      const ci = r.channelIndex;
+      try { fs.writeFileSync(path.join(app.getPath("userData"), "linnworks-debug.json"), JSON.stringify({ at: new Date().toISOString(), version: app.getVersion(), counts: { asked: skus.length, found: Object.keys(r.bySku).length, viaChannelSku: r.viaChannel, missing: r.missing.length }, channelIndex: ci ? { builtAt: new Date(ci.at).toISOString(), items: ci.items, channelSkus: ci.rows, sample: ci.sample } : null, raw: r.raw }, null, 2)); } catch { /* best effort */ }
       return { ok: true, ...data };
     } catch (e) {
       const data = { ...prev, error: e.message || String(e), errorAt: Date.now() };
