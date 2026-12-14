@@ -375,16 +375,18 @@ function renderStkCard() {
   else {
     const kind = s.available <= 0 ? "bad" : s.low ? "warn" : "ok";
     // one line: what can be sold. Open orders and due only when there are any;
-    // the Linnworks SKU and stock level are in the line's tooltip.
+    // the Linnworks SKU and stock level are in the line's tooltip, "change SKU" picks another.
     const extra = [s.inOrders ? `${s.inOrders} in open orders` : "", s.due ? `${s.due} due` : ""].filter(Boolean).join(" · ");
     const tag = kind === "ok" ? "" : `<span class="d-pf-tag ${kind}">${kind === "bad" ? "Out of stock" : "Low"}</span>`;
-    body = `<div class="d-stk-top" title="Linnworks SKU ${esc(s.sku)} · stock level ${s.level}"><b class="v ${kind === "ok" ? "" : kind}">${s.available}</b><small>available${extra ? ` · ${extra}` : ""}</small>${tag}</div>
-      ${s.locations.length > 1 ? `<div class="d-stk-loc">${s.locations.map((l) => `<span title="Stock level ${l.level} · in open orders ${l.inOrders} · due ${l.due}">${esc(l.name)}<b>${l.available}</b></span>`).join("")}</div>` : ""}`;
+    const chg = stkPicking ? "" : `<a href="#" id="mStkPick" class="d-stk-chg" title="Linnworks SKU ${esc(s.sku)}. Read stock from a different Linnworks SKU">change SKU</a>`;
+    body = `<div class="d-stk-top" title="Linnworks SKU ${esc(s.sku)} · stock level ${s.level}"><b class="v ${kind === "ok" ? "" : kind}">${s.available}</b><small>available${extra ? ` · ${extra}` : ""}</small><span class="d-stk-end">${tag}${chg}</span></div>
+      ${s.locations.length > 1 ? `<div class="d-stk-loc">${s.locations.map((l) => `<span title="Stock level ${l.level} · in open orders ${l.inOrders} · due ${l.due}">${esc(l.name)}<b>${l.available}</b></span>`).join("")}</div>` : ""}
+      ${stkPicking ? `<div class="d-stk-loc"><span>Linnworks SKU</span>${pickRow("")}</div>` : ""}`;
   }
   box.innerHTML = `<div class="d-card-head"><h4>Stock</h4><button type="button" class="d-stk-src" id="mStkSrc" title="${esc(srcTip)}">${src}</button></div>${body}`;
   $("mStkSrc").addEventListener("click", () => { if (stkReady()) refreshStock(); else openStkModal(); });
   $("mStkKeys")?.addEventListener("click", (e) => { e.preventDefault(); openStkModal(); });
-  $("mStkPick")?.addEventListener("click", (e) => { e.preventDefault(); stkPickRow = mSelected; stkPickDraft = lwOf(it) || ""; renderStkCard(); setTimeout(() => { $("mStkPickIn")?.focus(); $("mStkPickIn")?.select(); }, 20); });
+  $("mStkPick")?.addEventListener("click", (e) => { e.preventDefault(); stkPickRow = mSelected; stkPickDraft = lwOf(it) || (s?.state === "missing" ? "" : s?.sku) || ""; renderStkCard(); setTimeout(() => { $("mStkPickIn")?.focus(); $("mStkPickIn")?.select(); }, 20); });
   $("mStkPickIn")?.addEventListener("input", (e) => { stkPickDraft = e.target.value; });
   const done = (save) => {
     const typed = $("mStkPickIn")?.value ?? stkPickDraft;
