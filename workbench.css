@@ -145,7 +145,15 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .wb-h.live:is(.wbx, .wbx *)::before, & .wb-h.live:is(.wbx, .wbx *)::after { content: ""; position: absolute; left: 1px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-radius: 50% !important; background: var(--wb-green); }
   & .wb-h.live:is(.wbx, .wbx *)::after { animation: wb-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
   & .wb-prog:is(.wbx, .wbx *) .tr::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 32%, color-mix(in srgb, var(--wb-acc-text) 75%, transparent) 50%, transparent 68%); animation: wb-beam 1.9s ease-in-out infinite; }
-  & .wb-prog:is(.wbx, .wbx *) .feed { position: relative; height: 92px; margin-top: 8px; overflow: hidden; transition: height .25s ease; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px); mask-image: linear-gradient(to bottom, transparent, #000 16px); }
+  /* a scan pulls the box up the column to show more results; its top edge is a handle
+     (recorded in docs/preview/scan-pull-up-built.gif) */
+  & .wb-grip:is(.wbx, .wbx *) { display: none; position: absolute; left: 0; right: 0; top: -5px; height: 14px; cursor: ns-resize; touch-action: none; }
+  & .wb-grip:is(.wbx, .wbx *)::after { content: ""; position: absolute; left: 50%; top: 8px; width: 30px; height: 3px; margin-left: -15px; border-radius: 2px !important; background: var(--wb-line); transition: background .15s; }
+  & .wb-grip:is(.wbx, .wbx *):hover::after, & .wb-scan.dragging:is(.wbx, .wbx *) .wb-grip::after { background: var(--wb-acc-text); }
+  & .wb-scan.live:is(.wbx, .wbx *) .wb-grip { display: block; }
+  & .wb-scan.live:is(.wbx, .wbx *) { box-shadow: 0 -10px 22px -14px rgba(0, 0, 0, .35); }
+  & .wb-prog:is(.wbx, .wbx *) .feed { position: relative; height: 92px; margin-top: 8px; overflow: hidden; transition: height .6s cubic-bezier(.2, .8, .2, 1); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px); mask-image: linear-gradient(to bottom, transparent, #000 16px); }
+  & .wb-scan.dragging:is(.wbx, .wbx *) .feed { transition: none; }
   & .wb-prog:is(.wbx, .wbx *) .rows { position: absolute; left: 0; right: 0; bottom: 0; }
   & .wb-prog:is(.wbx, .wbx *) .row { display: flex; align-items: center; gap: 7px; height: 23px; margin: 0 -6px; padding: 0 6px; border-radius: 4px !important; font-family: var(--wb-mono); font-size: 12px; color: var(--wb-mut); white-space: nowrap; }
   & .wb-prog:is(.wbx, .wbx *) .row .k { flex: none; width: 11px; height: 11px; display: grid; place-items: center; }
@@ -165,6 +173,7 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
     & .wb-prog:is(.wbx, .wbx *) .tr i { transition: none; }
     & .wb-tools:is(.wbx, .wbx *) svg { transition: none; }
     & .wb-prog:is(.wbx, .wbx *) .row.flash { animation: none; }
+    & .wb-prog:is(.wbx, .wbx *) .feed { transition: none; }
   }
 
   /* ---- the middle: search, the table, the dock ---- */

@@ -731,7 +731,9 @@ function renderScanBox() {
   if (!el) return;
   $("wbScanH").textContent = mScan.running ? "Scanning" : "Scan";
   $("wbScanH").classList.toggle("live", mScan.running);
+  $("wbScanBox").classList.toggle("live", mScan.running);
   if (mScan.running) { renderScanLive(el); return; }
+  const wasLive = !!el._scan, h0 = wasLive ? el.offsetHeight : 0; // a scan has just ended: the box slides back down
   el._scan = null;
   const next = nextScanAt();
   const took = mLastScanMs ? (mLastScanMs >= 90000 ? Math.round(mLastScanMs / 60000) + " min" : Math.round(mLastScanMs / 1000) + " s") : "";
@@ -740,13 +742,43 @@ function renderScanBox() {
       <div class="wb-kv"><span>Auto</span><b>${bbx.settings.scheduleOn ? `every ${Math.min(48, Math.max(0.5, Number(bbx.settings.everyHours) || 3))}h` : "off"}</b></div>
       ${mResume ? `<div class="wb-note">Stopped at ${mResume.total - mResume.ids.length} of ${mResume.total}</div>` : ""}${mNotice ? `<div class="wb-note warn">${esc(mNotice)}</div>` : ""}`;
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  if (wasLive && h0 > el.offsetHeight && el.animate && !feedStill()) {
+    el.animate([{ height: `${h0}px`, overflow: "hidden" }, { height: `${el.offsetHeight}px`, overflow: "hidden" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
 }
 
 // ---- the scan's live feed ------------------------------------------------------------
 // One line per listing the scan has read (mScan.feed, oldest first): a mark, the SKU, and how it
 // went. kind: g winning, r losing, a a read that failed, x nothing to compare, n a note.
-const FEED_ROWS = 6;   // lines kept in the box: four show, the older ones fade out at the top
+// While a scan runs the box pulls up the side column to show more of them: its top comes to
+// rest right under the Tools line, so the filters stay in view (never fewer than FEED_MIN
+// lines, the box's old size). Dragging the box's top edge picks another number, kept in
+// localStorage; a double-click there goes back to "up to Tools". This is display only: the
+// lines are a log of what the scan has already stored.
+const FEED_MIN = 4, FEED_MAX = 60;
+const FEED_GAP = 12;   // px between the Tools line and the box
+const FEED_TOP = 96;   // px of the side column a dragged box always leaves clear at the top
 const FEED_ROW_H = 23; // px, the same as .row in workbench.css
+const feedStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const feedClamp = (n) => Math.max(FEED_MIN, Math.min(FEED_MAX, Math.round(n)));
+// How many lines fit with `above` px of the column left clear over the box, whatever the box holds now.
+function feedRoom(above) {
+  const side = $("wbSide"), box = $("wbScanBox"), feed = box?.querySelector(".feed");
+  if (!side || !box || !feed) return FEED_MIN;
+  return feedClamp(Math.floor((side.clientHeight - (box.offsetHeight - feed.offsetHeight) - above) / FEED_ROW_H));
+}
+// Up to the Tools line: where that line ends, measured down the column's own content.
+function feedFit() {
+  const side = $("wbSide"), tools = $("mToolsBtn");
+  if (!side || !tools) return FEED_MIN;
+  return feedRoom(tools.getBoundingClientRect().bottom - side.getBoundingClientRect().top + side.scrollTop + FEED_GAP);
+}
+const feedMost = () => Math.max(feedFit(), feedRoom(FEED_TOP)); // as far as a drag goes
+function feedPicked() {
+  const n = Number(localStorage.getItem("scanFeedRows"));
+  return Number.isFinite(n) && n >= FEED_MIN ? Math.min(feedClamp(n), feedMost()) : 0;
+}
+const feedRows = () => feedPicked() || feedFit();
 const FEED_MARK = {
   g: `<svg viewBox="0 0 10 10"><path d="M1.5 5.4 4 7.8 8.5 2.6"/></svg>`,
   r: `<svg viewBox="0 0 10 10"><path d="M2.2 2.2l5.6 5.6M7.8 2.2 2.2 7.8"/></svg>`,
@@ -780,6 +812,7 @@ function renderScanLive(el) {
       <div class="feed"><div class="rows"></div></div>
       <div class="score"><span class="g"></span><span class="r"></span><span class="o"></span></div>
       <small class="left"></small></div>`;
+    el._rows = FEED_MIN; // the box starts at its old size and pulls up from there
   }
   const q = (sel) => el.querySelector(sel);
   const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -804,22 +837,34 @@ function renderScanLive(el) {
   // the feed: lines that came in since the last draw, then the ones being read (a turning ring
   // each: one per agent)
   const rows = q(".rows"), feed = mScan.feed;
+  const wants = mScan.step === "api" ? [{ id: "api", s: "Walmart API", v: mScan.stepN }]
+    : scanNow().map((n) => (n.step === "amazon" ? { id: n.id, s: n.current, v: n.stepN } : { id: n.id, s: n.sku || n.id, v: "reading" }));
+  // how tall: the height moves there by itself (a transition in workbench.css), except while it
+  // is dragged. Never too short for the agents' lines with two results above them.
+  const want_rows = el._drag || Math.max(feedRows(), Math.min(feedMost(), wants.length + 2));
+  if (want_rows !== el._rows || !q(".feed").style.height) {
+    if (want_rows > el._rows && el._seen > rows.querySelectorAll(".row:not(.now)").length) { // room for older lines: put them back
+      el._seen = 0; rows.querySelectorAll(".row:not(.now)").forEach((r) => r.remove());
+    }
+    el._rows = want_rows;
+    q(".feed").style.height = `${want_rows * FEED_ROW_H}px`;
+  }
+  const keep = el._rows + 2; // lines kept: the top one fades out
   const behind = feed.length - el._seen;
-  if (behind > FEED_ROWS) el._seen = feed.length - FEED_ROWS; // back from another tab: only the newest
+  const quiet = behind > 2; // a pile of lines at once (back from another tab, a taller box): no sliding, no flash
+  if (behind > keep) el._seen = feed.length - keep; // only the newest
   const nows = new Map([...rows.querySelectorAll(".row.now")].map((r) => [r.dataset.id, r]));
   let added = 0;
   for (; el._seen < feed.length; el._seen++) {
     const e = feed[el._seen];
     let row = nows.get(e.id) || null; // the line being read becomes its result
     if (row) nows.delete(e.id); else { row = document.createElement("div"); added++; }
-    row.className = `row ${e.kind}${e.kind === "n" ? "" : " go"}${behind <= 2 ? " flash" : ""}`;
+    row.className = `row ${e.kind}${e.kind === "n" ? "" : " go"}${quiet ? "" : " flash"}`;
     row.dataset.id = e.id;
     row.title = `${e.sku} · ${e.tip}`;
     row.innerHTML = `<span class="k">${FEED_MARK[e.kind]}</span><span class="s">${esc(e.sku)}</span><span class="v">${esc(e.text)}</span>`;
     rows.insertBefore(row, rows.querySelector(".row.now")); // results stay above the lines still being read
   }
-  const wants = mScan.step === "api" ? [{ id: "api", s: "Walmart API", v: mScan.stepN }]
-    : scanNow().map((n) => (n.step === "amazon" ? { id: n.id, s: n.current, v: n.stepN } : { id: n.id, s: n.sku || n.id, v: "reading" }));
   const wanted = new Set(wants.map((w) => w.id));
   for (const [id, r] of nows) if (!wanted.has(id)) { r.remove(); nows.delete(id); }
   for (const want of wants) {
@@ -834,12 +879,10 @@ function renderScanLive(el) {
     set(now.children[1], want.s); set(now.children[2], want.v || "");
     now.title = want.id === "api" ? "Asking Walmart's API about every SKU" : `${want.s} · being read now`;
   }
-  // room for three results above the lines being read, however many agents there are
-  const tall = `${(3 + Math.max(1, wants.length)) * FEED_ROW_H}px`, box = q(".feed");
-  if (box.style.height !== tall) box.style.height = tall;
-  while (rows.children.length > FEED_ROWS + Math.max(0, wants.length - 1)) rows.firstElementChild.remove();
+  // the oldest results go first; a line still being read is never dropped
+  while (rows.children.length > keep && !rows.firstElementChild.classList.contains("now")) rows.firstElementChild.remove();
   // a new line pushes the others up
-  if (added && behind <= 2 && rows.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (added && !quiet && rows.animate && !feedStill()) {
     rows.animate([{ transform: `translateY(${Math.min(added, 2) * FEED_ROW_H}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
 }
@@ -875,6 +918,37 @@ $("mAgents")?.closest("label").addEventListener("wheel", (e) => {
   agentsWheel = 0;
   if (scanAgents + step >= 1 && scanAgents + step <= SCAN_AGENTS_MAX) setScanAgents(scanAgents + step, true);
 }, { passive: false });
+// The box's top edge is a handle while a scan runs: drag it for more or fewer lines, double-click
+// for "as many as fit". A wider or shorter window fits the box again.
+(() => {
+  const grip = $("wbScanGrip"), el = $("wbScan");
+  if (!grip || !el) return;
+  let from = null;
+  grip.addEventListener("pointerdown", (e) => {
+    if (!mScan.running || e.button !== 0) return;
+    from = { y: e.clientY, rows: el._rows || FEED_MIN };
+    grip.setPointerCapture(e.pointerId);
+    $("wbScanBox").classList.add("dragging");
+    e.preventDefault();
+  });
+  grip.addEventListener("pointermove", (e) => {
+    if (!from) return;
+    el._drag = Math.min(feedMost(), feedClamp(from.rows + (from.y - e.clientY) / FEED_ROW_H));
+    if (mScan.running) renderScanLive(el);
+  });
+  const end = () => {
+    if (!from) return;
+    from = null;
+    $("wbScanBox").classList.remove("dragging");
+    if (el._drag) localStorage.setItem("scanFeedRows", String(el._drag));
+    el._drag = 0;
+    if (mScan.running) renderScanLive(el);
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+  grip.addEventListener("dblclick", () => { localStorage.removeItem("scanFeedRows"); if (mScan.running) renderScanLive(el); });
+  window.addEventListener("resize", () => { if (mScan.running && el._scan === mScan) renderScanLive(el); });
+})();
 // a line in the feed opens its listing
 $("wbScan")?.addEventListener("click", (e) => {
   const row = e.target.closest(".row.go");
