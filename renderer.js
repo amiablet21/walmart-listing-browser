@@ -853,7 +853,7 @@ function render() {
     const tr = document.createElement("tr");
     tr.className = cls + (folded ? " closed" : "");
     tr.dataset.grp = cls;
-    tr.innerHTML = `<td class="rn"></td><td class="grp" colspan="${groupCols}">${html}</td>`;
+    tr.innerHTML = `<td class="rn"></td><td class="grp" colspan="${groupCols}"><span class="grp-l">${html}</span></td>`;
     tr.addEventListener("click", onClick);
     tb.appendChild(tr);
     return tr;

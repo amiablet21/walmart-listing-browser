@@ -960,9 +960,6 @@ function renderPanel() {
   const verdictHtml = wfLine;
   const lw = lwOf(it);
   const sibs = lw ? groupMembers(i).filter((j) => j !== i) : [];
-  const groupLine = lw
-    ? `<div class="m-group"><span class="m-pill lw">LW</span><b>${esc(lw)}</b>${sibs.length ? `<span class="m-muted">· also ${sibs.map((j) => `<a href="#sib" data-sib="${j}">${esc(items[j].sku || items[j].itemId)}</a>`).join(", ")}</span>` : `<span class="m-muted">· only this Walmart SKU</span>`}</div>`
-    : "";
   // the strip of numbers across the top
   const skuKey = String(it.sku ?? "").trim();
   const rpOk = rpOn();
@@ -1002,7 +999,6 @@ function renderPanel() {
         <button type="button" class="d-lk" id="mRecheck" ${mScan.running ? "disabled" : ""} title="Read this listing again now">Re-check</button>
         <button type="button" class="d-lk" id="mDiag" aria-label="Diagnostics" title="${D_DIAG_TIP}">${D_ICON.diag}</button></span>
     </div>
-    ${groupLine}
     ${verdictHtml}
     <div class="d-two">
       <div class="d-col">
@@ -1052,7 +1048,6 @@ function renderPanel() {
     noteTimer = setTimeout(() => { saveQuiet(); $("mNoteState").textContent = "Saved"; setTimeout(() => { if ($("mNoteState")) $("mNoteState").textContent = ""; }, 1500); }, 400);
   });
   note?.addEventListener("blur", () => { if (it.note !== undefined) saveQuiet(); });
-  p.querySelectorAll("[data-sib]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); if (mktPane()) { select(Number(a.dataset.sib)); return; } mSelected = Number(a.dataset.sib); mEditing = null; renderMarket(); }));
   p.querySelector("#mRecheck")?.addEventListener("click", () => runMarketScan([i]));
   // the buttons at the foot of the panel do what the links and the Repricer box do
   p.querySelector("#mFtRecheck")?.addEventListener("click", () => runMarketScan([i]));
