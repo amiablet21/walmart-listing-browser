@@ -257,7 +257,8 @@ function mergeGroupAmz() {
 // How many units Linnworks holds for a row, read through the Linnworks API (main
 // process, read-only). Stock lives on the Linnworks SKU: a row is looked up by the
 // Linnworks SKU its Walmart SKU is mapped to (the mapping above), or by its own SKU
-// where there is no mapping, so Walmart SKUs that are one Linnworks item show one
+// where there is no mapping; a SKU that isn't a Linnworks inventory SKU is found among the
+// items' channel SKUs (Linnworks' own Channel SKU tab, read by linnworks.js), so Walmart SKUs that are one Linnworks item show one
 // shared number. "Available" is Linnworks' figure: the stock level less open orders.
 let stk = { settings: { appId: "", hasSecret: false, hasToken: false, auto: true, everyMin: 15, lowAt: 0 },
   at: 0, bySku: new Map(), missing: new Set(), error: null, errorAt: null, running: false, askedAt: 0 };
@@ -273,7 +274,7 @@ function stkOf(it) {
   if (!stkReady()) return null;
   const sku = stkSkuOf(it), k = sku.toLowerCase();
   const s = k ? stk.bySku.get(k) : null;
-  if (s) return { state: "ok", sku, ...s, low: s.available > 0 && s.available <= Math.max(stk.settings.lowAt || 0, s.minimum || 0) };
+  if (s) return { state: "ok", sku: s.invSku || sku, ...s, low: s.available > 0 && s.available <= Math.max(stk.settings.lowAt || 0, s.minimum || 0) };
   return { state: !k || stk.missing.has(k) ? "missing" : "none", sku };
 }
 // The list's Stock cell: available stock, amber when low, red at nothing, a dash when Linnworks has no such SKU.
