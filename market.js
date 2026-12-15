@@ -112,7 +112,7 @@ let mSearch = "";
 let mEditing = null;      // { i, k } — Amazon listing whose price is being typed
 let mStoreEditing = false; // the store-name line is a field
 let mScan = { running: false, done: 0, total: 0, current: "", stop: false, startedAt: 0, feed: [] };
-let mResume = null;       // a stopped full scan: { ids: [still to read], total, scanId, usedApi, startedAt, cap }
+let mResume = null;       // a stopped full scan: { ids: [still to read], total, scanId, usedApi, startedAt }
 let mNotice = "";         // why the last scan paused (robot check), shown where the last-scan line is
 let mLastScan = Number(localStorage.getItem("marketLastScan")) || 0;
 let mLastScanMs = Number(localStorage.getItem("marketLastScanMs")) || 0;
@@ -690,7 +690,7 @@ function renderMarketNow() {
   if (!mScan.running) {
     const next = nextScanAt();
     const nextText = next ? ` · next scan ${next <= Date.now() ? "due now" : when(next)}` : "";
-    $("mLastScan").textContent = mNotice || (mResume ? `Scan stopped at ${mResume.total - mResume.ids.length} of ${mResume.total}${nextText}`
+    $("mLastScan").textContent = mNotice || (mResume ? `Scan paused at ${mResume.total - mResume.ids.length} of ${mResume.total}${nextText}`
       : mLastScan ? `Last scan ${when(mLastScan)} · ${mLastScanN || items.filter(idOf).length} listings${mLastScanMs ? ` · ${mLastScanMs >= 90000 ? Math.round(mLastScanMs / 60000) + " min" : Math.round(mLastScanMs / 1000) + " s"}` : ""}${apiScanText()}${nextText}` : `No scan yet${nextText}`);
     $("mLastScan").classList.toggle("warn", !!mNotice);
     $("mLastScan").title = mNotice || "";
@@ -704,7 +704,7 @@ function renderMarketNow() {
 function renderScanBar() {
   const btn = $("mScanBtn");
   btn.classList.toggle("scanning", mScan.running);
-  btn.querySelector("span").textContent = mScan.running ? (mScan.stop ? "Stopping…" : "Stop scan") : mResume ? `Resume scan · ${mResume.ids.length} left` : "Scan now";
+  btn.querySelector("span").textContent = mScan.running ? (mScan.full ? (mScan.stop ? "Pausing…" : "Pause scan") : (mScan.stop ? "Stopping…" : "Stop")) : mResume ? `Resume scan · ${mResume.ids.length} left` : "Scan now";
   $("mScanOverBtn").classList.toggle("hidden", !(mResume && !mScan.running));
   $("mProgress").classList.toggle("hidden", !mScan.running);
   renderScanBox();
@@ -740,7 +740,7 @@ function renderScanBox() {
   const html = `<div class="wb-kv" title="${mLastScan ? esc(`${mLastScanN || items.filter(idOf).length} listings${took ? " · " + took : ""}`) : ""}"><span>Last</span><b>${mLastScan ? esc(when(mLastScan)) : "never"}</b></div>
       <div class="wb-kv"><span>Next</span><b>${next == null ? "—" : next <= Date.now() ? "due now" : esc(when(next))}</b></div>
       <div class="wb-kv"><span>Auto</span><b>${bbx.settings.scheduleOn ? `every ${Math.min(48, Math.max(0.5, Number(bbx.settings.everyHours) || 3))}h` : "off"}</b></div>
-      ${mResume ? `<div class="wb-note">Stopped at ${mResume.total - mResume.ids.length} of ${mResume.total}</div>` : ""}${mNotice ? `<div class="wb-note warn">${esc(mNotice)}</div>` : ""}`;
+      ${mResume ? `<div class="wb-note">Paused at ${mResume.total - mResume.ids.length} of ${mResume.total}</div>` : ""}${mNotice ? `<div class="wb-note warn">${esc(mNotice)}</div>` : ""}`;
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
   if (wasLive && h0 > el.offsetHeight && el.animate && !feedStill()) {
     el.animate([{ height: `${h0}px`, overflow: "hidden" }, { height: `${el.offsetHeight}px`, overflow: "hidden" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
@@ -832,7 +832,7 @@ function renderScanLive(el) {
   set(q(".score .g"), `${won} winning`);
   set(q(".score .r"), `${lost} losing`);
   set(q(".score .o"), other ? `${other} other` : "");
-  set(q(".left"), mScan.stop ? "Stopping…" : left != null ? `about ${left >= 90 ? Math.round(left / 60) + " min" : left + " s"} left` : "starting…");
+  set(q(".left"), mScan.stop ? (mScan.full ? "Pausing: finishing the listings being read…" : "Stopping…") : left != null ? `about ${left >= 90 ? Math.round(left / 60) + " min" : left + " s"} left` : "starting…");
 
   // the feed: lines that came in since the last draw, then the ones being read (a turning ring
   // each: one per agent)
@@ -887,8 +887,8 @@ function renderScanLive(el) {
   }
 }
 // The Agents slider under the scan. Moving it while a scan runs takes effect at once: up starts
-// more agents, down lets the ones above the new number finish their listing and stop. Choosing
-// a number also lifts the "one at a time" a robot check put on a paused scan.
+// more agents, down lets the ones above the new number finish their listing and stop. The
+// slider always shows what runs: a robot check met with several agents sets it back to 1.
 function setScanAgents(n, chosen) {
   scanAgents = Math.min(SCAN_AGENTS_MAX, Math.max(1, Math.round(Number(n)) || 1));
   const inp = $("mAgents");
@@ -899,8 +899,6 @@ function setScanAgents(n, chosen) {
   $("mAgentsN").textContent = String(scanAgents);
   if (!chosen) return;
   localStorage.setItem("marketScanAgents", String(scanAgents));
-  mScan.cap = 0;
-  if (mResume) mResume.cap = 0;
   if (mScan.running) { mScan.grow?.(); renderScanBar(); }
 }
 setScanAgents(scanAgents);
@@ -1750,7 +1748,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   const resume = full && opts.resume && mResume ? mResume : null;
   hideAmazonPage();
   mNotice = "";
-  mScan = { running: true, done: 0, total: 0, base: 0, current: "", currentId: "", sku: "", step: "", stepN: "", stop: false, startedAt: Date.now(), auto: !!opts.auto, feed: [] };
+  mScan = { running: true, done: 0, total: 0, base: 0, current: "", currentId: "", sku: "", step: "", stepN: "", stop: false, startedAt: Date.now(), auto: !!opts.auto, full, feed: [] };
   if (full && !resume) { mResume = null; localStorage.setItem("marketLastScanStart", String(Date.now())); }
   if (full && !resume && keysReady()) refreshIncentives(); // alongside the scan, not held up by it
   renderMarket();
@@ -1812,9 +1810,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   const unread = new Set(ids); // not read yet: what Resume picks up
   const again = new Set();     // listings handed out a second time (an answer that was for another listing)
   mScan.reading = new Map();   // agent → { id, sku, step, current, stepN }
-  // after a robot check a resumed scan goes one at a time, until the slider is moved
-  mScan.cap = resume?.cap || 0;
-  const want = () => (ids.length > 1 ? Math.max(1, mScan.cap || scanAgents) : 1);
+  const want = () => (ids.length > 1 ? scanAgents : 1);
   let amzTurn = Promise.resolve(); // Amazon has one view: one page at a time, whatever the agents
   let live = 0, drained;
   const allDone = new Promise((res) => { drained = res; });
@@ -1902,9 +1898,12 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   const robot = mScan.robot;
   const robotMany = robot && mScan.robotAt > 1;
   mScan.running = false;
+  // Several agents brought the robot check on: the slider itself goes back to 1, so it shows
+  // what Resume will run. Moving it up again is the user's call.
+  if (robotMany) setScanAgents(1, true);
   if (full) {
-    mResume = stopped ? { ids: left, total: mScan.total, scanId, usedApi, startedAt: resume?.startedAt || mScan.startedAt, cap: robotMany ? 1 : mScan.cap || 0 } : null;
-    if (robot) mNotice = `Scan paused: Walmart asked for a robot check. Open any listing in the Incentive price list tab's pane, pass the check there, then press Resume scan.${mResume?.cap ? " It will carry on one listing at a time." : ""}`;
+    mResume = stopped ? { ids: left, total: mScan.total, scanId, usedApi, startedAt: resume?.startedAt || mScan.startedAt } : null;
+    if (robot) mNotice = `Scan paused: Walmart asked for a robot check. Open any listing in the Incentive price list tab's pane, pass the check there, then press Resume scan.${robotMany ? " Agents is set back to 1: move the slider up to read more at once." : ""}`;
   }
   if (full && !stopped) {
     mLastScan = Date.now();
