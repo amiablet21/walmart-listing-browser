@@ -136,6 +136,7 @@ const WM_PAUSE_MS = 400;
 // (the slider in the Scan box, kept between launches). They start a moment apart, so their
 // pages don't all load in the same instant.
 const SCAN_AGENTS_MAX = 6;
+const READ_BACKSTOP_MS = 200000; // the reader's own limit is 150 s
 const AGENT_STAGGER_MS = 2500;
 let scanAgents = Math.min(SCAN_AGENTS_MAX, Math.max(1, Math.round(Number(localStorage.getItem("marketScanAgents")) || 1)));
 // what the agents are reading right now (one entry per busy agent)
@@ -813,6 +814,7 @@ function feedLine(i, id) {
   const it = items[i], box = it?.buyBox;
   const sku = String(it?.sku || id);
   const x = it ? gapOf(i) : { kind: "x" };
+  if (mScan.stuck?.has(id)) return { id, sku, kind: "a", text: "too slow", tip: `Skipped: the listing took too long to read${mScan.stuck.get(id) ? ` (${mScan.stuck.get(id)})` : ""}. Re-check it after the scan.` };
   if (x.kind === "r") return x.gap > 0.005
     ? { id, sku, kind: "r", text: `+${money(x.gap)}`, tip: `Losing: you are ${fmt(x.gap)} above the buy box` }
     : { id, sku, kind: "r", text: "lost", tip: "Losing the buy box" };
@@ -1003,7 +1005,7 @@ function renderPanel() {
       + (viaApi && it.buyBox.offersAt ? `<div class="m-seller m-muted m-note">Seller names come from the page read ${when(it.buyBox.offersAt)}; the buy box price above is from Walmart's API.</div>` : "")
     : viaApi
       ? `<div class="m-seller m-muted m-note">Walmart's API gives the buy box price, not seller names. <button class="mini" id="mReadPage" ${mScan.running ? "disabled" : ""}>Read the page for sellers</button></div>`
-      : `<div class="m-seller m-muted">${f.bb ? "Only the buy box could be read" : it.buyBox?.oos ? "Out of stock — no price on the listing" : it.buyBox?.robot ? "Walmart showed a robot check — open the listing in the pane once to pass it" : it.buyBox?.notFound ? "Walmart says this listing page doesn't exist — check the Item ID" : it.buyBox?.notInCatalog ? "Walmart's API has no listing under this SKU — check the SKU, or read the page" : it.buyBox?.failed ? "The page couldn't be read — open it to check" : "Not scanned yet"}</div>`;
+      : `<div class="m-seller m-muted">${f.bb ? "Only the buy box could be read" : it.buyBox?.oos ? "Out of stock — no price on the listing" : it.buyBox?.robot ? "Walmart showed a robot check — open the listing in the pane once to pass it" : it.buyBox?.notFound ? "Walmart says this listing page doesn't exist — check the Item ID" : it.buyBox?.notInCatalog ? "Walmart's API has no listing under this SKU — check the SKU, or read the page" : it.buyBox?.stuck ? "This listing took too long to read, so the scan skipped it — press Re-check" : it.buyBox?.failed ? "The page couldn't be read — open it to check" : "Not scanned yet"}</div>`;
   // Walmart's own numbers for this SKU (Pricing Insights), when scanned via the API
   const api = apiOf(it);
   const DRIVER = { BUYBOX_PRICE: "from the buy box", COMPETITOR_PRICE: "from a competitor", WALMART_SUGGESTED_PRICE: "Walmart's pick", REFERENCE_PRICE: "from reference price", COMPARISON_PRICE: "from comparison price" };
@@ -1753,7 +1755,7 @@ function readPageFor(i) { return runMarketScan([i]); }
 function noteNoPrice(id, r) {
   for (const i of rowsWithItem(id)) {
     const bb = items[i].buyBox;
-    const what = { oos: r?.oos ?? null, robot: !!r?.robot || undefined, notFound: !!r?.notFound || undefined };
+    const what = { oos: r?.oos ?? null, robot: !!r?.robot || undefined, notFound: !!r?.notFound || undefined, stuck: !!r?.stuck || undefined };
     if (bb?.price > 0) items[i].buyBox = { ...bb, oos: what.oos, missedAt: Date.now(), shot: r?.shot ?? bb.shot ?? null };
     else items[i].buyBox = { failed: true, at: Date.now(), ...what, shot: r?.shot ?? null };
   }
@@ -1838,6 +1840,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   const queue = ids.slice();   // not handed out yet
   const unread = new Set(ids); // not read yet: what Resume picks up
   const again = new Set();     // listings handed out a second time (an answer that was for another listing)
+  const stuck = mScan.stuck = new Map(); // item ID → what the reader was doing: listings given up after the time limit
   mScan.reading = new Map();   // agent → { id, sku, step, current, stepN }
   const want = () => (ids.length > 1 ? scanAgents : 1);
   let amzTurn = Promise.resolve(); // Amazon has one view: one page at a time, whatever the agents
@@ -1855,7 +1858,13 @@ async function runMarketScan(onlyRows = null, opts = {}) {
       const now = { id, sku, step: "walmart", current: `Walmart: ${sku}`, stepN: "" };
       mScan.reading.set(k, now);
       renderMarket();
-      let r = await window.api.marketReadWalmart(id, { full: true, scanId, store: myStore, slot: k }).catch(() => null);
+      // The reader gives a listing up by itself after its time limit ({ stuck }); the wait here
+      // is a longer one behind it, so that nothing can hold a scan at one listing.
+      let r = await Promise.race([
+        window.api.marketReadWalmart(id, { full: true, scanId, store: myStore, slot: k }).catch(() => null),
+        sleep(READ_BACKSTOP_MS).then(() => ({ itemId: id, price: null, noPrice: true, stuck: true, step: "waiting for an answer" })),
+      ]);
+      if (r?.stuck) { stuck.set(id, r.step || ""); console.error(`Scan: ${sku} (${id}) took too long (${r.step}); skipped`); }
       if (r?.robot) { // every read after this would fail too: stop here, Resume picks this one up again
         noteNoPrice(id, r);
         mScan.robotAt = Math.max(mScan.robotAt || 0, busy.size);
@@ -1948,6 +1957,10 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   // a robot check needs the user: a desktop notification, whichever window is in front
   if (robot && full) window.api.notify?.({ title: "Scan paused: Walmart robot check", body: `Paused at ${mScan.total - left.length} of ${mScan.total}. Open a listing in the Price list tab, pass the check, then press Resume scan.` })?.catch(() => {});
   actScan(full, stopped, robot, mScan.total);
+  if (full && stuck.size) {
+    const names = [...stuck].map(([id, step]) => `${String(items[rowsWithItem(id)[0]]?.sku || id)}${step ? ` (${step})` : ""}`);
+    actAdd({ type: "scan", sku: `${stuck.size} listing${stuck.size === 1 ? "" : "s"}`, text: `took too long and ${stuck.size === 1 ? "was" : "were"} skipped: ${names.slice(0, 6).join(", ")}${names.length > 6 ? ` and ${names.length - 6} more` : ""}`, result: "PROBLEM" });
+  }
   renderMarket();
   // 3) the results file for other apps — after every scan, finished or not
   await writeBbxExport({ scanId, startedAt: resume?.startedAt || mScan.startedAt, complete: full && !stopped && !partial });

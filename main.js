@@ -1021,13 +1021,24 @@ const STOCK_SCRIPT = `(() => {
 // only ever for the hidden worker.
 // `check` (a buy box check) always opens the panel and leaves it open, so it
 // can be screenshotted; `panel` in the result says it is open.
-async function readOffers(v, deep = false, check = false, click = false) {
+async function readOffers(v, deep = false, check = false, click = false, again = true) {
   try {
     const flags = `window.__wlbDeep = ${deep ? "true" : "false"}; window.__wlbForcePanel = window.__wlbKeepOpen = ${check ? "true" : "false"}; window.__wlbClickLink = ${click ? "true" : "false"};\n`;
-    const r = await v.webContents.executeJavaScript(flags + OFFERS_SCRIPT, true);
+    const r = await execJs(v, flags + OFFERS_SCRIPT, 75000);
     if (Array.isArray(r)) return { list: r, why: null };
     return { list: Array.isArray(r?.list) ? r.list : [], why: r?.why ?? null, panel: !!r?.panel };
-  } catch { return { list: [], why: "error" }; }
+  } catch (e) {
+    // The page left for another address while it was being read: on some listings the
+    // sellers link is a real link, not a panel. Read the page it went to, once.
+    if (e?.navigated && again) {
+      await loadSettled(v);
+      await wait(1200);
+      try { if (v.__item && /\/sellers(?:[/?#]|$)/.test(v.webContents.getURL())) v.__onSellers = v.__item; } catch { /* view gone */ }
+      const r = await readOffers(v, true, check, false, false);
+      return r.list.length ? r : { ...r, why: "link-page" };
+    }
+    return { list: [], why: e?.timedOut ? "timeout" : "error" };
+  }
 }
 // Walmart's all-sellers page for an item: every offer on one page, no panel
 // to open. Used when the listing says it has more sellers but its panel
@@ -1067,7 +1078,7 @@ const SNAPSHOT_SCRIPT = `(() => {
   return { url: location.href, title: document.title, text: (document.body?.innerText || "").slice(0, 40000), data: hits };
 })()`;
 async function pageSnapshot(v) {
-  try { return await v.webContents.executeJavaScript(SNAPSHOT_SCRIPT, true); } catch (e) { return { error: String(e?.message || e) }; }
+  try { return await execJs(v, SNAPSHOT_SCRIPT); } catch (e) { return { error: String(e?.message || e) }; }
 }
 const snapshotFile = (itemId) => path.join(app.getPath("userData"), "page-snapshots", `${String(itemId).replace(/\D/g, "")}.json`);
 function saveSnapshot(itemId, snap) {
@@ -1234,6 +1245,35 @@ function panePrefetch(itemId) {
   return true;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// A script run in a page, with a time limit. Electron's executeJavaScript never answers when
+// the page goes to another address while the script is still waiting, when the page's load
+// never finishes, or when the page's own script spins. A read that waited on one of those held
+// a whole scan at one listing (up to v0.18.0). This one always answers: it rejects with
+// { navigated } the moment the page leaves, and with { timedOut } after `ms`.
+function execJs(v, js, ms = 12000) {
+  return new Promise((resolve, reject) => {
+    let wc, done = false, t = null;
+    const end = (fn, x) => { if (done) return; done = true; clearTimeout(t); try { wc.off("did-start-navigation", onNav); } catch { /* view gone */ } fn(x); };
+    const onNav = (e, _url, inPlace, mainFrame) => {
+      if ((e?.isMainFrame ?? mainFrame) && !(e?.isSameDocument ?? inPlace)) end(reject, Object.assign(new Error("the page went to another address"), { navigated: true }));
+    };
+    try {
+      wc = v.webContents;
+      t = setTimeout(() => end(reject, Object.assign(new Error("the page did not answer in time"), { timedOut: true })), ms);
+      wc.on("did-start-navigation", onNav);
+      wc.executeJavaScript(js, true).then((x) => end(resolve, x), (e) => end(reject, e));
+    } catch (e) { end(reject, e); }
+  });
+}
+// Waits until the page in `v` has stopped loading (or `ms` has passed).
+async function loadSettled(v, ms = 20000) {
+  await wait(250); // the navigation that was just reported has to begin
+  for (const until = Date.now() + ms; Date.now() < until;) {
+    try { if (!v.webContents.isLoadingMainFrame()) return true; } catch { return false; }
+    await wait(250);
+  }
+  return false;
+}
 // The other sellers' prices for one item, on demand (the hover card). Loads
 // the item in the worker if needed, waits for its price, then opens the panel.
 async function paneOffers(itemId) {
@@ -1255,12 +1295,44 @@ async function paneOffers(itemId) {
 // they are read only when asked for one row (opts.allSellers) or when the
 // holder is you (opts.store names your store) — then the next seller's price
 // shows whether there is room to raise yours.
+// One listing may take this long and no longer. A read that is still going then is given up:
+// the listing comes back as { stuck } (the scan counts it as missed and moves on) and the view
+// that was reading it is closed, whatever state its page is in; the next read opens a new one.
+const READ_LIMIT_MS = 150000;
 async function marketReadWalmart(itemId, opts = {}) {
   if (!itemId) return null;
+  const w = scanAgent(opts.slot); // which agent reads it (a scan runs several; 0 everywhere else)
+  const STUCK = {};
+  let timer = null;
+  const r = await Promise.race([
+    readListing(itemId, opts, w).catch((e) => { console.error(`Reading listing ${itemId} failed:`, e); return null; }),
+    new Promise((res) => { timer = setTimeout(() => res(STUCK), Number(process.env.WLB_READ_LIMIT_MS) || READ_LIMIT_MS); }),
+  ]);
+  clearTimeout(timer);
+  if (r !== STUCK) return r;
+  const step = w.__step || null;
+  let url = null;
+  try { url = w.webContents.getURL(); } catch { /* view gone */ }
+  console.error(`Listing ${itemId} was still being read after the time limit (${step}); skipped. Page: ${url}`);
+  try { fs.appendFileSync(path.join(app.getPath("userData"), "scan-stuck.log"), `${new Date().toISOString()} v${app.getVersion()} item ${itemId} step "${step}" page ${url}\n`); } catch { /* best effort */ }
+  dropHidden(w);
+  return { itemId, price: null, noPrice: true, stuck: true, step, at: Date.now() };
+}
+// Closes a hidden view (the worker or a scan agent) for good; the next read makes a new one.
+function dropHidden(w) {
+  for (const key of ["worker", ...Array.from({ length: MAX_SCAN_AGENTS - 1 }, (_, i) => agentKey(i + 1))]) if (panes[key] === w) delete panes[key];
+  w.__item = null; // a read still waiting on this view gives up
+  for (const t of w.__timers || []) clearTimeout(t);
+  try { workerContentsIds.delete(w.webContents.id); workerImageIds.delete(w.webContents.id); } catch { /* view gone */ }
+  try { win?.contentView.removeChildView(w); } catch { /* window gone */ }
+  try { w.webContents.forcefullyCrashRenderer(); } catch { /* already gone */ } // a page whose script spins doesn't close when asked
+  try { w.webContents.close(); } catch { /* already closed */ }
+}
+async function readListing(itemId, opts, w) {
   // A buy box check (opts.full): every seller on every listing, with shipping,
   // and a screenshot of the seller list saved under the scan (opts.scanId).
   const check = !!opts.full;
-  const w = scanAgent(opts.slot); // which agent reads it (a scan runs several; 0 everywhere else)
+  w.__step = "loading the listing";
   workerImages(w, check && !!opts.scanId && !!loadBbx().shots);
   w.__item = null; // force a reload even if this item was the last one read
   workerLoad(itemId, w);
@@ -1269,25 +1341,30 @@ async function marketReadWalmart(itemId, opts = {}) {
   for (let i = 0; i < 80 && !read(); i++) { // ≤24 s
     await wait(300);
     // a check doesn't sit out the full wait on a listing that has no price to read
-    if (check && i >= 30 && i % 10 === 0 && !read() && w.__item === itemId) {
-      stock = await w.webContents.executeJavaScript(STOCK_SCRIPT, true).catch(() => null);
+    // (a page that is still loading answers no script until it stops, so it isn't asked)
+    if (check && i >= 30 && i % 10 === 0 && !read() && w.__item === itemId && !w.webContents.isLoadingMainFrame()) {
+      stock = await execJs(w, STOCK_SCRIPT).catch(() => null);
       if (stock && (stock.oos || stock.robot || stock.notFound)) break;
     }
   }
   if (w.__item !== itemId) return null;
   if (!read()) {
     if (!check) return null;
-    stock = stock || await w.webContents.executeJavaScript(STOCK_SCRIPT, true).catch(() => null);
+    // a page that is still loading answers no script until it stops: read what has arrived
+    try { if (w.webContents.isLoadingMainFrame()) { w.webContents.stop(); await wait(300); } } catch { /* view gone */ }
+    stock = stock || await execJs(w, STOCK_SCRIPT).catch(() => null);
     const out = { itemId, price: null, noPrice: true, oos: stock?.oos ?? null, robot: !!stock?.robot, notFound: !!stock?.notFound, at: Date.now() };
+    w.__step = "taking the screenshot";
     if (opts.scanId && !out.robot) out.shot = await saveShot(w, itemId, opts.scanId, "buybox");
     return w.__item === itemId ? out : null;
   }
+  w.__step = "reading the buy box";
   // the holder's name can render a moment after the price: look once more
   if (!w.__lastPrice.seller) {
     await wait(1500);
     if (w.__item !== itemId) return null;
     try {
-      const s = (await w.webContents.executeJavaScript(SELLERS_SCRIPT, true)) || {};
+      const s = (await execJs(w, SELLERS_SCRIPT)) || {};
       w.__lastPrice = { ...w.__lastPrice, seller: s.seller ?? null, others: w.__lastPrice.others ?? s.others ?? null, oos: w.__lastPrice.oos ?? s.oos ?? null };
     } catch { /* keep what we have */ }
   }
@@ -1298,7 +1375,7 @@ async function marketReadWalmart(itemId, opts = {}) {
     await wait(1200);
     if (w.__item !== itemId) return null;
     try {
-      const s = (await w.webContents.executeJavaScript(SELLERS_SCRIPT, true)) || {};
+      const s = (await execJs(w, SELLERS_SCRIPT)) || {};
       const next = { ...w.__lastPrice, seller: s.seller ?? w.__lastPrice.seller ?? null, others: s.others ?? w.__lastPrice.others ?? null, oos: s.oos ?? w.__lastPrice.oos ?? null };
       if (s.colSeller && s.ndSeller && s.colSeller.toLowerCase() !== s.ndSeller.toLowerCase() && s.colPrice > 0) next.price = s.colPrice;
       w.__lastPrice = next;
@@ -1318,10 +1395,12 @@ async function marketReadWalmart(itemId, opts = {}) {
   // a single-seller listing has no link to look for, so only scroll for one
   // when the listing says (or doesn't say) there are other sellers
   const deep = w.__lastPrice.others !== 0;
+  w.__step = "opening the seller list";
   let r = await readOffers(w, deep, check);
   if (w.__item !== itemId) return null;
   if (!r.list.length && r.why !== "no-link" && r.why !== "link-page") { await wait(2500); if (w.__item !== itemId) return null; r = await readOffers(w, deep, check); }
   if (w.__item !== itemId) return null;
+  w.__step = "reading the all-sellers page";
   r = await sellersPageFallback(w, itemId, r, check);
   if (w.__item !== itemId) return null;
   // A check doesn't take the listing's word that there is one seller: its
@@ -1337,8 +1416,9 @@ async function marketReadWalmart(itemId, opts = {}) {
   // all-sellers address doesn't open the panel on every listing — one whose
   // main offer is out of stock, for a start.)
   if (check && w.__lastPrice.others !== 0) {
-    const open = await w.webContents.executeJavaScript('!!document.querySelector("[data-wlb-panel]")', true).catch(() => false);
+    const open = await execJs(w, '!!document.querySelector("[data-wlb-panel]")').catch(() => false);
     if (!open) {
+      w.__step = "clicking the sellers link";
       const clicked = await readOffers(w, true, true, true);
       if (w.__item !== itemId) return null;
       if (clicked.panel && clicked.list.length >= r.list.length) r = clicked;
@@ -1348,6 +1428,7 @@ async function marketReadWalmart(itemId, opts = {}) {
   // the open panel otherwise, and the buy box when there is no list to show
   let shot = null;
   if (check && opts.scanId) {
+    w.__step = "taking the screenshot";
     shot = await saveShot(w, itemId, opts.scanId, r.panel ? "panel" : w.__onSellers === itemId ? "page" : "buybox");
     if (w.__item !== itemId) return null;
     // The page says there are more sellers, yet the picture is the buy box:
@@ -1355,19 +1436,20 @@ async function marketReadWalmart(itemId, opts = {}) {
     // to the picture (<item>.debug.json), so the reader can be fixed from it.
     if (shot?.kind === "buybox" && (w.__lastPrice.others > 0 || r.list.length > 1)) {
       try {
-        const probe = await w.webContents.executeJavaScript(PANEL_PROBE_SCRIPT, true);
+        const probe = await execJs(w, PANEL_PROBE_SCRIPT);
         fs.writeFileSync(shot.file.replace(/\.png$/i, ".debug.json"), JSON.stringify({ itemId, at: new Date().toISOString(), version: app.getVersion(),
           read: { why: r.why ?? null, sellers: r.list.length, others: w.__lastPrice.others ?? null, panel: !!r.panel, onSellersPage: w.__onSellers === itemId }, ...probe }, null, 2));
       } catch { /* best effort */ }
     }
   }
+  w.__step = "finishing";
   if (check && r.list.length) {
     try {
-      const links = (await w.webContents.executeJavaScript(SELLER_LINKS_SCRIPT, true)) || {};
+      const links = (await execJs(w, SELLER_LINKS_SCRIPT)) || {};
       for (const o of r.list) { const u = links[String(o.seller ?? "").trim().toLowerCase()]; if (u) o.sellerUrl = u; }
     } catch { /* the list is still good without links */ }
   }
-  if (check) { try { await w.webContents.executeJavaScript(CLOSE_PANEL_SCRIPT, true); } catch { /* page moved on */ } }
+  if (check) { try { await execJs(w, CLOSE_PANEL_SCRIPT); } catch { /* page moved on */ } }
   const others = w.__lastPrice.others;
   const p = { ...w.__lastPrice, offers: r.list, offersWhy: r.list.length ? null : (r.why === "no-link" && (others == null || others === 0) ? null : r.why || "no-match"), offersSnapshot: r.snapshot ? true : null, at: Date.now() };
   if (check) { p.full = true; p.shot = shot; }

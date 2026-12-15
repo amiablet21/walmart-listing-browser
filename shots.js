@@ -108,7 +108,13 @@ const SCROLL_SCRIPT = (y, win) => `(() => {
   el.scrollTo({ top: ${y}, behavior: "instant" }); return el.scrollTop;
 })()`;
 
-const run = (v, js) => v.webContents.executeJavaScript(js, true).catch(() => null);
+// Nothing here may wait for ever: a page that has stopped answering (it left for another
+// address, or its own script spins) gives null after the time limit instead.
+const within = (p, ms) => new Promise((resolve) => {
+  const t = setTimeout(() => resolve(null), ms);
+  Promise.resolve(p).then((x) => { clearTimeout(t); resolve(x); }, () => { clearTimeout(t); resolve(null); });
+});
+const run = (v, js) => { try { return within(v.webContents.executeJavaScript(js, true), 10000); } catch { return Promise.resolve(null); } };
 
 // A view-space rectangle, whole pixels, kept inside the viewport.
 function clip(r, vw, vh) {
@@ -201,7 +207,7 @@ async function grab(v, rect) {
     const img = way === "paint" ? await grabViaPaint(v, rect) : await grabViaDebugger(v, rect);
     if (img) return img;
   }
-  const img = await v.webContents.capturePage(rect ? toView(rect, zoomOf(v)) : undefined);
+  const img = await within(v.webContents.capturePage(rect ? toView(rect, zoomOf(v)) : undefined), 15000);
   return img && !img.isEmpty() ? img : null;
 }
 // Raw pixels of an image plus its real pixel size (the capture can be at 2x).
@@ -387,7 +393,7 @@ async function captureChecked(v, kind) {
     if (next && !mostlyBlank(next.png)) return { ...next, how: `${next.how}+${other}` };
   }
   let fullPng = null;
-  try { const img = await v.webContents.capturePage(); if (img && !img.isEmpty()) fullPng = img.toPNG(); } catch { /* view gone */ }
+  try { const img = await within(v.webContents.capturePage(), 15000); if (img && !img.isEmpty()) fullPng = img.toPNG(); } catch { /* view gone */ }
   return { ...(second || first), blank: true, fullPng,
     debug: { platform: process.platform, way: FIRST_WAY, tried, offscreen: (() => { try { return v.webContents.isOffscreen(); } catch { return null; } })(), kind, how: (second || first).how, before: diag, after: await run(v, DIAG_SCRIPT), geometry: await run(v, GEOM_SCRIPT(kind)) } };
 }
