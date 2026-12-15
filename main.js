@@ -1,7 +1,7 @@
 // Walmart Listing Browser — Electron main process.
 // Keeps a local list of { sku, itemId } rows and loads the live walmart.com
 // listing for the selected row into a docked browser pane on the right.
-const { nativeImage, app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, Menu, clipboard, session, safeStorage, nativeTheme } = require("electron");
+const { nativeImage, app, BrowserWindow, WebContentsView, ipcMain, shell, dialog, Menu, clipboard, session, safeStorage, nativeTheme, Notification } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { buildRepricerBuffer, DEFAULT_STRATEGY } = require("./repricer");
@@ -2124,6 +2124,35 @@ function paneZoomBy(dir) {
   return paneZoom;
 }
 
+// Something needs the user while they may be looking elsewhere (a scan paused by a robot
+// check): a desktop notification that brings the window forward when clicked, and, while the
+// window isn't in front, a flashing taskbar button (a bouncing Dock icon on macOS).
+const liveNotes = new Set(); // a notification that is collected before it is clicked never reports the click
+function notifyUser({ title, body } = {}) {
+  title = String(title ?? "").slice(0, 120);
+  body = String(body ?? "").slice(0, 400);
+  if (!title) return false;
+  let shown = false;
+  try {
+    if (Notification.isSupported()) {
+      const n = new Notification({ title, body });
+      liveNotes.add(n);
+      n.on("click", () => { try { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } catch { /* window gone */ } });
+      n.on("close", () => liveNotes.delete(n));
+      n.on("failed", () => liveNotes.delete(n));
+      n.show();
+      shown = true;
+    }
+  } catch (e) { console.error("Failed to show a notification:", e); }
+  try {
+    if (win && !win.isFocused()) {
+      if (process.platform === "darwin") app.dock?.bounce("critical");
+      else { win.flashFrame(true); win.once("focus", () => { try { win.flashFrame(false); } catch { /* window gone */ } }); }
+    }
+  } catch { /* window gone */ }
+  return shown;
+}
+
 // ---- updates ---------------------------------------------------------------
 // New versions are published as GitHub Releases by the release workflow.
 // Windows: electron-updater fetches latest.yml from the release, downloads the
@@ -2321,6 +2350,7 @@ app.whenReady().then(() => {
   ipcMain.handle("listing:offers", (_e, itemId) => paneOffers(itemId));
   ipcMain.handle("market:readWalmart", (_e, itemId, opts) => marketReadWalmart(itemId, opts || {}));
   ipcMain.handle("market:trimAgents", (_e, keep) => trimScanAgents(keep));
+  ipcMain.handle("app:notify", (_e, o) => notifyUser(o));
   ipcMain.handle("market:showSnapshot", (_e, itemId) => showSnapshot(itemId));
   ipcMain.handle("market:readAmazon", (_e, asin) => amazonRead(asin));
   ipcMain.handle("market:showAmazon", (_e, { asin, bounds }) => amazonShow(asin, bounds));

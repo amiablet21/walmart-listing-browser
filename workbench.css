@@ -115,6 +115,13 @@ body.wb :is(#market#market#market, #side#side#side, #detail#detail#detail) {
   & .wb-agents:is(.wbx, .wbx *) input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--wb-acc) var(--fill, 0%), var(--wb-soft) var(--fill, 0%)); }
   & .wb-agents:is(.wbx, .wbx *) input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--wb-acc); border: 2px solid var(--wb-side); box-shadow: 0 0 0 1px var(--wb-acc); }
   & .wb-agents:is(.wbx, .wbx *) input:focus-visible { outline: 2px solid var(--wb-acc); outline-offset: 2px; border-radius: 4px !important; }
+  /* "Start at": the same line, with a number box in place of the slider */
+  & .wb-startat:is(.wbx, .wbx *) input { flex: 0 1 64px; margin-left: auto; height: 22px; padding: 0 2px; border-bottom: 1px solid var(--wb-under); color: var(--wb-text); font: 12.5px var(--wb-mono); text-align: right; cursor: text; -webkit-appearance: none; appearance: textfield; outline: 0; }
+  & .wb-startat:is(.wbx, .wbx *) input::-webkit-inner-spin-button, & .wb-startat:is(.wbx, .wbx *) input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  & .wb-startat:is(.wbx, .wbx *) input:focus { border-bottom-color: var(--wb-acc); box-shadow: 0 1px 0 var(--wb-acc); outline: 0; }
+  & .wb-startat:is(.wbx, .wbx *) input::placeholder { color: var(--wb-dim); }
+  & .wb-startat:is(.wbx, .wbx *) b { color: var(--wb-mut); }
+  & .wb-menu:is(.wbx, .wbx *) .wb-tool:disabled { opacity: .45; cursor: default; }
   & .wb-agents:is(.wbx, .wbx *) b { min-width: 1ch; text-align: right; font-weight: 400; color: var(--wb-text); font-family: var(--wb-mono); font-size: 12.5px; }
   & .wb-note.warn:is(.wbx, .wbx *) { color: var(--wb-amber); }
   & #mScanBtn:is(.wbx, .wbx *), & #mScanOverBtn:is(.wbx, .wbx *), & #mRetryBtn:is(.wbx, .wbx *) { margin: 10px 10px 0; padding: 8px; border: 0; border-radius: 6px !important; background: var(--wb-acc); color: var(--wb-on-acc); font-weight: 600; text-align: center; }
