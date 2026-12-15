@@ -329,6 +329,11 @@
         <!-- the tools: one line that opens them as a menu (picked from docs/preview/tools-options.png, option 3) -->
         <div class="wb-sep"></div>
         <button id="mToolsBtn" class="wb-tools" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mToolsMenu" title="Export, the imports and the scan settings"><span>Tools</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <!-- right-click on a listing in the table -->
+        <div id="mRowMenu" class="wb-menu hidden" role="menu" aria-label="Listing">
+          <button id="mRowScanFrom" class="wb-tool" role="menuitem"><span>Scan from here</span></button>
+          <button id="mRowRecheck" class="wb-tool" role="menuitem"><span>Re-check this listing</span></button>
+        </div>
         <div id="mToolsMenu" class="wb-menu hidden" role="menu" aria-label="Tools">
           <button id="mExportBtn" class="wb-tool" role="menuitem" title="Export the rows shown (the filter and search in effect) to .xlsx or .csv"><span id="mExportLabel">Export</span><span class="n" id="mExportN"></span></button>
           <button id="mRpImport" class="wb-tool" role="menuitem" title="Import a strategy's download from Seller Center: each item's strategy, minimum and maximum">Import strategy</button>
@@ -344,6 +349,12 @@
           <div class="wb-grip" id="wbScanGrip" title="Drag to show more or fewer results · double-click to bring it back up to Tools"></div>
           <div class="wb-h" id="wbScanH">Scan</div>
           <div id="wbScan"></div>
+          <!-- start a scan part-way: the listing's number in the scan (empty = from the first) -->
+          <label class="wb-agents wb-startat" id="wbStartAt" title="Start the scan at this listing's number and read from there to the end. The listings before it keep what the last scan read. Empty starts from the first. (Right-click a listing in the table for 'Scan from here'.)">
+            <span>Start at</span>
+            <input id="mStartAt" type="number" min="1" step="1" inputmode="numeric" placeholder="1" aria-label="Start the scan at this listing number" />
+            <b id="mStartAtOf"></b>
+          </label>
           <!-- how many listings a scan reads at the same time; can be moved while a scan runs -->
           <label class="wb-agents" title="How many listings a scan reads at the same time. More agents finish sooner, but Walmart is more likely to ask for a robot check. You can move this while a scan runs.">
             <span>Agents</span>

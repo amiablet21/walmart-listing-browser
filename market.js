@@ -112,7 +112,21 @@ let mSearch = "";
 let mEditing = null;      // { i, k } — Amazon listing whose price is being typed
 let mStoreEditing = false; // the store-name line is a field
 let mScan = { running: false, done: 0, total: 0, current: "", stop: false, startedAt: 0, feed: [] };
-let mResume = null;       // a stopped full scan: { ids: [still to read], total, scanId, usedApi, startedAt }
+// a paused full scan: { ids: [still to read], total, scanId, usedApi, startedAt, partial }. Kept in
+// localStorage, so Resume is still there after the app is closed and opened again.
+let mResume = (() => {
+  try {
+    const r = JSON.parse(localStorage.getItem("marketResume") || "null");
+    return r && Array.isArray(r.ids) && r.ids.length && r.ids.every((x) => typeof x === "string") && r.total >= r.ids.length ? r : null;
+  } catch { return null; }
+})();
+function setResume(r) {
+  mResume = r || null;
+  try { if (mResume) localStorage.setItem("marketResume", JSON.stringify(mResume)); else localStorage.removeItem("marketResume"); } catch { /* storage full: the pause lasts while the app is open */ }
+}
+// The order a full scan reads the listings in: every row with an Item ID, in price-list order,
+// each item once. A listing's number in a scan ("41 of 197") is its place in this list.
+const scanOrder = () => [...new Set(items.map((_, i) => i).filter(inScope).map((i) => idOf(items[i])))];
 let mNotice = "";         // why the last scan paused (robot check), shown where the last-scan line is
 let mLastScan = Number(localStorage.getItem("marketLastScan")) || 0;
 let mLastScanMs = Number(localStorage.getItem("marketLastScanMs")) || 0;
@@ -704,7 +718,14 @@ function renderMarketNow() {
 function renderScanBar() {
   const btn = $("mScanBtn");
   btn.classList.toggle("scanning", mScan.running);
-  btn.querySelector("span").textContent = mScan.running ? (mScan.full ? (mScan.stop ? "Pausing…" : "Pause scan") : (mScan.stop ? "Stopping…" : "Stop")) : mResume ? `Resume scan · ${mResume.ids.length} left` : "Scan now";
+  const sa = $("wbStartAt"), n = scanOrder().length;
+  if (sa) {
+    sa.classList.toggle("hidden", mScan.running || !!mResume || n < 2);
+    $("mStartAt").max = String(n);
+    $("mStartAtOf").textContent = `of ${n}`;
+  }
+  const first = !mScan.running && !mResume && sa ? startAt() : 1;
+  btn.querySelector("span").textContent = mScan.running ? (mScan.full ? (mScan.stop ? "Pausing…" : "Pause scan") : (mScan.stop ? "Stopping…" : "Stop")) : mResume ? `Resume scan · ${mResume.ids.length} left` : first > 1 ? `Scan ${first} to ${n}` : "Scan now";
   $("mScanOverBtn").classList.toggle("hidden", !(mResume && !mScan.running));
   $("mProgress").classList.toggle("hidden", !mScan.running);
   renderScanBox();
@@ -1746,15 +1767,20 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   if (mScan.running) return;
   const full = !onlyRows;
   const resume = full && opts.resume && mResume ? mResume : null;
+  // opts.from: start a full scan at that listing's number (1 = the first); the ones before it are left as they are
+  const from = full && !resume ? Math.max(1, Math.floor(Number(opts.from)) || 1) : 1;
   hideAmazonPage();
   mNotice = "";
   mScan = { running: true, done: 0, total: 0, base: 0, current: "", currentId: "", sku: "", step: "", stepN: "", stop: false, startedAt: Date.now(), auto: !!opts.auto, full, feed: [] };
-  if (full && !resume) { mResume = null; localStorage.setItem("marketLastScanStart", String(Date.now())); }
+  if (full && !resume) { setResume(null); localStorage.setItem("marketLastScanStart", String(Date.now())); }
   if (full && !resume && keysReady()) refreshIncentives(); // alongside the scan, not held up by it
   renderMarket();
   const rows = (onlyRows || items.map((_, i) => i).filter(inScope)).filter((i) => idOf(items[i]));
   let ids = [...new Set(rows.map((i) => idOf(items[i])))];
+  const allN = ids.length;
   if (resume) ids = resume.ids.filter((id) => rowsWithItem(id).length);
+  else if (from > 1) ids = ids.slice(Math.min(from, allN) - 1);
+  const partial = from > 1 || !!resume?.partial; // not every listing is read by this scan
   if (!ids.length || mScan.stop) {
     mScan.running = false;
     renderMarket();
@@ -1765,9 +1791,12 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   // re-check replaces the row's picture in the scan it came from
   let scanId = resume ? resume.scanId : null;
   if (!scanId && !full) scanId = items[rows[0]]?.buyBox?.shot?.scanId || localStorage.getItem("marketLastScanId") || null;
+  // started part-way: the pictures go in the last scan's folder, beside those of the listings
+  // before it (a new folder would delete them: only the latest scan's pictures are kept)
+  if (!scanId && from > 1) scanId = localStorage.getItem("marketLastScanId") || null;
   if (!scanId) { try { scanId = (await window.api.bbxNewScan()).scanId; } catch { scanId = null; } }
   if (full && scanId) localStorage.setItem("marketLastScanId", scanId);
-  mScan.total = resume ? resume.total : ids.length;
+  mScan.total = resume ? resume.total : allN;
   mScan.done = mScan.base = mScan.total - ids.length;
   mScan.startedAt = Date.now();
   renderMarket();
@@ -1902,7 +1931,7 @@ async function runMarketScan(onlyRows = null, opts = {}) {
   // what Resume will run. Moving it up again is the user's call.
   if (robotMany) setScanAgents(1, true);
   if (full) {
-    mResume = stopped ? { ids: left, total: mScan.total, scanId, usedApi, startedAt: resume?.startedAt || mScan.startedAt } : null;
+    setResume(stopped ? { ids: left, total: mScan.total, scanId, usedApi, startedAt: resume?.startedAt || mScan.startedAt, partial } : null);
     if (robot) mNotice = `Scan paused: Walmart asked for a robot check. Open any listing in the Incentive price list tab's pane, pass the check there, then press Resume scan.${robotMany ? " Agents is set back to 1: move the slider up to read more at once." : ""}`;
   }
   if (full && !stopped) {
@@ -1916,10 +1945,12 @@ async function runMarketScan(onlyRows = null, opts = {}) {
     localStorage.setItem("marketLastScanApi", usedApi);
   }
   const apiError = mScan.apiError, apiNone = mScan.apiNone;
+  // a robot check needs the user: a desktop notification, whichever window is in front
+  if (robot && full) window.api.notify?.({ title: "Scan paused: Walmart robot check", body: `Paused at ${mScan.total - left.length} of ${mScan.total}. Open a listing in the Price list tab, pass the check, then press Resume scan.` })?.catch(() => {});
   actScan(full, stopped, robot, mScan.total);
   renderMarket();
   // 3) the results file for other apps — after every scan, finished or not
-  await writeBbxExport({ scanId, startedAt: resume?.startedAt || mScan.startedAt, complete: full && !stopped });
+  await writeBbxExport({ scanId, startedAt: resume?.startedAt || mScan.startedAt, complete: full && !stopped && !partial });
   if (opts.auto) return;
   if (apiError) openApiModal(`The Walmart API part of the scan failed, so win rates and suggested prices are missing (buy boxes were read from the pages as usual). ${apiError}`, true);
   else if (apiNone) openApiModal(`Walmart's API connected, but returned nothing for any of your ${apiNone} SKU${apiNone === 1 ? "" : "s"}, so there are no win rates or suggested prices (buy boxes were read from the pages as usual). Pricing Insights only covers published items in this seller account, looked up by the exact SKU in Seller Center — check the SKUs match, and that these keys belong to the same account.`, true);
@@ -2248,9 +2279,53 @@ $("stkRemove").addEventListener("click", async () => {
 $("mScanBtn").addEventListener("click", () => {
   if (mScan.running) { mScan.stop = true; renderScanBar(); }
   else if (mResume) runMarketScan(null, { resume: true });
-  else runMarketScan();
+  else scanFrom(startAt());
 });
-$("mScanOverBtn").addEventListener("click", () => { if (!mScan.running) { mResume = null; runMarketScan(); } });
+$("mScanOverBtn").addEventListener("click", () => { if (!mScan.running) { setResume(null); runMarketScan(); } });
+
+// ---- starting a scan part-way -------------------------------------------------------------
+// The "Start at" box under the scan: a listing's number in the scan (see scanOrder). Empty or 1
+// is a scan of everything. It shows only when a scan could start: not while one runs, and not
+// while one is paused (then the button resumes it).
+function startAt() {
+  const n = Math.floor(Number($("mStartAt")?.value));
+  return n > 1 ? Math.min(n, Math.max(1, scanOrder().length)) : 1;
+}
+function scanFrom(n) {
+  if (mScan.running) return;
+  if ($("mStartAt")) $("mStartAt").value = ""; // one scan: the next press of Scan now reads everything
+  if (n > 1) runMarketScan(null, { from: n }); else runMarketScan();
+}
+$("mStartAt")?.addEventListener("input", () => renderScanBar());
+$("mStartAt")?.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" && !mScan.running && !mResume) scanFrom(startAt()); });
+// Right-click a listing in the table: scan from that listing, or re-check just it.
+(() => {
+  const menu = $("mRowMenu"), tb = $("mTbody");
+  if (!menu || !tb) return;
+  let row = -1;
+  const hide = () => menu.classList.add("hidden");
+  tb.addEventListener("contextmenu", (e) => {
+    const tr = e.target.closest(".wb-row[data-i]");
+    if (!tr) return;
+    e.preventDefault();
+    row = Number(tr.dataset.i);
+    const id = idOf(items[row]), order = scanOrder(), at = order.indexOf(id) + 1;
+    if (!id || !at) { hide(); return; }
+    const busy = mScan.running;
+    $("mRowScanFrom").textContent = `Scan from here · ${at} of ${order.length}`;
+    $("mRowScanFrom").dataset.at = String(at);
+    $("mRowScanFrom").disabled = $("mRowRecheck").disabled = busy;
+    menu.title = busy ? "A scan is running" : "";
+    menu.classList.remove("hidden");
+    menu.style.left = `${Math.max(4, Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 6))}px`;
+    menu.style.top = `${Math.max(4, Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 6))}px`;
+  });
+  $("mRowScanFrom").addEventListener("click", (e) => { hide(); scanFrom(Number(e.currentTarget.dataset.at) || 1); });
+  $("mRowRecheck").addEventListener("click", () => { hide(); if (!mScan.running && items[row]) readPageFor(row); });
+  document.addEventListener("pointerdown", (e) => { if (!menu.classList.contains("hidden") && !e.target.closest("#mRowMenu")) hide(); }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); }, true);
+  window.addEventListener("blur", hide);
+})();
 
 // ---- schedule: every N hours ------------------------------------------------------------
 // While the app is open, a full scan starts by itself N hours after the last
